@@ -1,6 +1,7 @@
 import * as db from "./db.js";
 import { normalizeCue, matchCue, decodeCue, countTracks, biosFileName, fileKey, baseName } from "./cue.js";
 import { createZip } from "./zip.js";
+import { createTouchControls } from "./touch-controls.js";
 
 const EJS_CDN = "https://cdn.emulatorjs.org/stable/data/";
 const GAME_TITLE = "Harvest Moon: Back to Nature";
@@ -28,18 +29,27 @@ const el = {
   biosInput: $("biosInput"),
   biosChooseBtn: $("biosChooseBtn"),
   biosName: $("biosName"),
-  biosNote: $("biosNote"),
   biosRemoveBtn: $("biosRemoveBtn"),
   gameShell: $("gameShell"),
   game: $("game"),
   gameLoading: $("gameLoading"),
   gameLoadingText: $("gameLoadingText"),
   gameBar: $("gameBar"),
+  touchControls: $("touchControls"),
+  touchToggle: $("touchToggle"),
+  touchToggleLabel: $("touchToggleLabel"),
   fsBtn: $("fsBtn"),
-  backBtn: $("backBtn"),
+  fsLabel: $("fsLabel"),
+  fsIcon: $("fsIcon"),
   exitBtn: $("exitBtn"),
   header: $("topbar"),
 };
+
+const touch = createTouchControls({
+  container: el.touchControls,
+  toggleButton: el.touchToggle,
+  toggleLabel: el.touchToggleLabel,
+});
 
 const state = {
   saved: null,
@@ -50,7 +60,6 @@ const state = {
   playing: false,
   busy: false,
   loaderLoaded: false,
-  errors: [],
 };
 
 /* ---------- Tampilan ---------- */
@@ -100,8 +109,8 @@ function render() {
 
   // Daftar file yang sedang dipilih (belum lengkap atau menunggu disimpan).
   const items = [];
-  if (state.pendingCue) items.push({ name: state.pendingCue.name, note: "cue", ok: true });
-  for (const file of state.pendingBins.values()) items.push({ name: file.name, note: formatSize(file.size), ok: true });
+  if (state.pendingCue) items.push({ name: state.pendingCue.name, note: "cue" });
+  for (const file of state.pendingBins.values()) items.push({ name: file.name, note: formatSize(file.size) });
   el.pickList.innerHTML = items
     .map((item) => `<li><span class="file-name">${escapeHtml(item.name)}</span><span class="file-note">${escapeHtml(item.note)}</span></li>`)
     .join("");
@@ -113,20 +122,14 @@ function render() {
   el.biosRemoveBtn.hidden = !state.bios;
 }
 
-function showSetup() {
-  state.playing = false;
-  el.setupView.hidden = false;
-  el.gameView.hidden = true;
-  el.header.hidden = false;
-  document.body.classList.remove("is-playing");
-  render();
-}
-
 function showGame() {
   state.playing = true;
   el.setupView.hidden = true;
   el.gameView.hidden = false;
   el.header.hidden = true;
+  el.gameShell.classList.remove("is-running");
+  el.gameBar.hidden = true;
+  touch.releaseAll();
   document.body.classList.add("is-playing");
   render();
 }
@@ -166,6 +169,7 @@ function addFiles(fileList) {
 async function evaluateSelection(extraMessages = []) {
   const cue = state.pendingCue;
   const bins = state.pendingBins;
+  render();
 
   if (!cue) {
     if (bins.size) {
@@ -298,18 +302,6 @@ async function handleBiosFile(file) {
 
 /* ---------- Kontrol game ---------- */
 
-const VIRTUAL_GAMEPAD = [
-  { type: "dpad", id: "dpad", location: "left", left: "50%", top: "50%", joystickInput: false, inputValues: [4, 5, 6, 7] },
-  { type: "button", text: "L1", id: "l1", location: "left", left: 6, top: -70, fontSize: 16, bold: true, block: true, input_value: 10 },
-  { type: "button", text: "R1", id: "r1", location: "right", right: 6, top: -70, fontSize: 16, bold: true, block: true, input_value: 11 },
-  { type: "button", text: "△", id: "triangle", location: "right", left: 38, top: -6, fontSize: 22, bold: true, input_value: 9 },
-  { type: "button", text: "□", id: "square", location: "right", left: 0, top: 34, fontSize: 22, bold: true, input_value: 1 },
-  { type: "button", text: "○", id: "circle", location: "right", left: 76, top: 34, fontSize: 22, bold: true, input_value: 8 },
-  { type: "button", text: "✕", id: "cross", location: "right", left: 38, top: 74, fontSize: 22, bold: true, input_value: 0 },
-  { type: "button", text: "Select", id: "select", location: "center", left: -18, top: 76, fontSize: 13, block: true, input_value: 2 },
-  { type: "button", text: "Start", id: "start", location: "center", left: 65, top: 76, fontSize: 13, block: true, input_value: 3 },
-];
-
 const KEYBOARD_CONTROLS = {
   0: { 0: { value: "z", value2: "BUTTON_2" }, 1: { value: "a", value2: "BUTTON_4" }, 2: { value: "v", value2: "SELECT" }, 3: { value: "enter", value2: "START" },
     4: { value: "up arrow", value2: "DPAD_UP" }, 5: { value: "down arrow", value2: "DPAD_DOWN" }, 6: { value: "left arrow", value2: "DPAD_LEFT" }, 7: { value: "right arrow", value2: "DPAD_RIGHT" },
@@ -391,7 +383,8 @@ function launchEmulator(gameUrl) {
       "save-state-location": "browser",
       "save-state-slot": 1,
     },
-    EJS_VirtualGamepadSettings: VIRTUAL_GAMEPAD,
+    // Kontrol sentuh dan fullscreen memakai tombol sendiri, jadi tombol fullscreen bawaan disembunyikan.
+    EJS_Buttons: { fullscreen: false },
     EJS_defaultControls: KEYBOARD_CONTROLS,
     EJS_ready: () => setLoading("Menyiapkan konsol PlayStation…"),
     EJS_onGameStart: () => {
@@ -399,6 +392,7 @@ function launchEmulator(gameUrl) {
       el.gameLoading.classList.remove("is-error");
       el.gameShell.classList.add("is-running");
       el.gameBar.hidden = false;
+      updateFullscreenUi();
       // Coba kunci orientasi landscape di HP (tidak didukung di semua browser).
       try {
         screen.orientation?.lock?.("landscape").catch(() => {});
@@ -408,7 +402,7 @@ function launchEmulator(gameUrl) {
     },
   });
 
-  // Tangkap error tak terduga dari script CDN supaya pengguna dapat pesan jelas.
+  // Catat error tak terduga dari script CDN supaya lebih mudah didiagnosis.
   window.addEventListener("error", (event) => {
     if (!state.playing) return;
     if (event.message && !/Script error/i.test(event.message)) {
@@ -427,27 +421,74 @@ function launchEmulator(gameUrl) {
   document.body.appendChild(script);
 }
 
-async function toggleFullscreen() {
+/* ---------- Fullscreen ---------- */
+
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function updateFullscreenUi() {
+  const active = fullscreenElement() === el.gameShell;
+  el.gameShell.classList.toggle("is-fullscreen", active);
+  el.fsBtn.setAttribute("aria-pressed", String(active));
+  el.fsBtn.setAttribute("aria-label", active ? "Keluar dari layar penuh" : "Masuk layar penuh");
+  el.fsLabel.textContent = active ? "Keluar penuh" : "Layar penuh";
+  el.fsIcon.setAttribute("href", active ? "#i-collapse" : "#i-expand");
+}
+
+async function enterFullscreen() {
   const target = el.gameShell;
+  const request = target.requestFullscreen?.bind(target) || target.webkitRequestFullscreen?.bind(target);
+  if (!request) return false;
   try {
-    if (!document.fullscreenElement) {
-      await (target.requestFullscreen?.({ navigationUI: "hide" }) ?? target.webkitRequestFullscreen?.());
-      try {
-        await screen.orientation?.lock?.("landscape");
-      } catch {
-        /* orientasi tidak dikunci di browser ini */
-      }
-    } else {
-      await document.exitFullscreen?.();
-    }
+    await request({ navigationUI: "hide" });
   } catch {
-    /* fullscreen ditolak browser */
+    return false;
+  }
+  // Kunci landscape hanya bisa dicoba setelah masuk fullscreen, dan hanya di browser yang mendukung.
+  try {
+    await screen.orientation?.lock?.("landscape");
+  } catch {
+    /* orientasi tidak dikunci di browser ini */
+  }
+  return true;
+}
+
+async function exitFullscreen() {
+  try {
+    if (document.exitFullscreen) await document.exitFullscreen();
+    else document.webkitExitFullscreen?.();
+  } catch {
+    /* abaikan */
   }
 }
 
+async function toggleFullscreen() {
+  if (!state.playing) return;
+  touch.releaseAll();
+  if (fullscreenElement()) await exitFullscreen();
+  else await enterFullscreen();
+  updateFullscreenUi();
+}
+
+function handleFullscreenChange() {
+  if (!fullscreenElement()) {
+    try {
+      screen.orientation?.unlock?.();
+    } catch {
+      /* abaikan */
+    }
+  }
+  touch.releaseAll();
+  updateFullscreenUi();
+}
+
 function leaveGame() {
+  touch.releaseAll();
   const message = "Keluar ke menu? Simpan dulu progres lewat menu Save State atau simpan game di dalam game, karena keduanya belum tentu tersimpan otomatis.";
-  if (window.confirm(message)) window.location.reload();
+  if (!window.confirm(message)) return;
+  if (fullscreenElement()) exitFullscreen().finally(() => window.location.reload());
+  else window.location.reload();
 }
 
 /* ---------- Event ---------- */
@@ -544,11 +585,9 @@ el.biosCard.addEventListener("drop", (event) => {
 
 el.fsBtn.addEventListener("click", toggleFullscreen);
 el.exitBtn.addEventListener("click", leaveGame);
-el.backBtn.addEventListener("click", leaveGame);
-document.addEventListener("fullscreenchange", () => {
-  const active = !!document.fullscreenElement;
-  el.fsBtn.textContent = active ? "Keluar layar penuh" : "Layar penuh";
-});
+document.addEventListener("fullscreenchange", handleFullscreenChange);
+document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+updateFullscreenUi();
 
 /* ---------- Mulai ---------- */
 
