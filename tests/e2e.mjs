@@ -4,8 +4,16 @@ import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdirSync } from "node:fs";
+import { createServer } from "node:net";
 
-const PORT = 4179;
+const PORT = await new Promise((resolve, reject) => {
+  const probe = createServer();
+  probe.once("error", reject);
+  probe.listen(0, "127.0.0.1", () => {
+    const port = probe.address().port;
+    probe.close(() => resolve(port));
+  });
+});
 const BASE = `http://127.0.0.1:${PORT}/`;
 const results = [];
 let failed = 0;
@@ -24,6 +32,15 @@ const CUE_TEXT = `FILE "Harvest Moon (Track 1).bin" BINARY\r\n  TRACK 01 MODE2/2
 mkdirSync("test-results", { recursive: true });
 const server = spawn(process.execPath, ["scripts/serve.mjs", "dist", String(PORT)], { stdio: ["ignore", "pipe", "pipe"] });
 server.stderr.on("data", (data) => process.stderr.write("[server] " + data));
+const stopServer = () => {
+  if (server.exitCode === null) server.kill();
+};
+process.on("exit", stopServer);
+process.on("uncaughtException", (error) => {
+  console.error(error);
+  stopServer();
+  process.exit(1);
+});
 
 async function waitForServer() {
   for (let i = 0; i < 50; i++) {
@@ -78,6 +95,39 @@ async function readIdbCueText(page) {
   });
 }
 
+// Periksa tombol kontrol sentuh: semua di dalam layar dan tidak saling tumpang tindih.
+async function touchLayout(page) {
+  return page.evaluate(() => {
+    const rects = [...document.querySelectorAll("#touchControls .tc-btn")].map((b) => {
+      const r = b.getBoundingClientRect();
+      return { id: b.id || b.getAttribute("aria-label"), left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+    });
+    const bar = document.getElementById("gameBar").getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const outside = rects.filter((r) => r.left < -0.5 || r.top < -0.5 || r.right > vw + 0.5 || r.bottom > vh + 0.5).map((r) => r.id);
+    const overlaps = [];
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i];
+        const b = rects[j];
+        const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (ox > 1 && oy > 1) overlaps.push(a.id + "×" + b.id);
+      }
+    }
+    return {
+      count: rects.length,
+      minWidth: Math.min(...rects.map((r) => r.width)),
+      minHeight: Math.min(...rects.map((r) => r.height)),
+      outside,
+      overlaps,
+      barOutside: bar.left < -0.5 || bar.right > vw + 0.5 || bar.top < -0.5 || bar.bottom > vh + 0.5,
+      overflowX: document.documentElement.scrollWidth > vw + 1,
+    };
+  });
+}
+
 await waitForServer();
 
 // Pastikan CDN EmulatorJS dan core PS1 benar-benar tersedia.
@@ -106,6 +156,7 @@ check("input file menerima .cue dan .bin", (await page.locator("#gameInput").get
 check("input file mendukung banyak file", await page.locator("#gameInput").evaluate((node) => node.multiple));
 check("kartu tersimpan tersembunyi saat belum ada file", await page.locator("#savedCard").isHidden());
 check("kartu pemilih terlihat saat belum ada file", await page.locator("#pickerCard").isVisible());
+check("kontrol sentuh tidak mengganggu halaman pemilih", (await page.locator("#touchControls").isHidden()) && (await page.locator("#gameView").isHidden()));
 check("tidak ada error console saat memuat halaman", consoleErrors.length === 0, consoleErrors.join(" | "));
 
 // Klik dropzone harus membuka file chooser.
@@ -161,7 +212,7 @@ check("tombol Ganti file membuka pemilih", await page.locator("#pickerCard").isV
 await page.locator("#cancelPickBtn").click();
 check("Batal mengembalikan kartu Main", (await page.locator("#savedCard").isVisible()) && (await page.locator("#pickerCard").isHidden()));
 
-// 7) Mainkan: cegat CDN EmulatorJS agar tidak menjalankan game sungguhan, tapi periksa konfigurasi & zip.
+// 7) Mainkan: cegat CDN EmulatorJS agar tidak menjalankan game sungguhan, tapi periksa konfigurasi, zip, dan UI.
 await page.route("https://cdn.emulatorjs.org/**", async (route) => {
   const url = route.request().url();
   if (url.endsWith("/loader.js")) {
@@ -169,6 +220,7 @@ await page.route("https://cdn.emulatorjs.org/**", async (route) => {
       status: 200,
       contentType: "text/javascript",
       body: `
+        window.__inputs = [];
         window.__ejsStub = {
           core: window.EJS_core,
           pathtodata: window.EJS_pathtodata,
@@ -176,9 +228,10 @@ await page.route("https://cdn.emulatorjs.org/**", async (route) => {
           gameName: window.EJS_gameName,
           gameId: window.EJS_gameID,
           defaultOptions: window.EJS_defaultOptions,
-          gamepadIds: (window.EJS_VirtualGamepadSettings || []).map(b => b.id),
+          buttons: window.EJS_Buttons,
           keyboardButtons: Object.keys((window.EJS_defaultControls || {})[0] || {}).length
         };
+        window.EJS_emulator = { gameManager: { simulateInput: function (p, b, v) { window.__inputs.push([p, b, v]); } } };
         fetch(window.EJS_gameUrl).then(r => r.arrayBuffer()).then((buf) => {
           window.__ejsStub.zipBytes = buf.byteLength;
           window.__ejsStub.signature = Array.from(new Uint8Array(buf.slice(0, 4)));
@@ -186,6 +239,7 @@ await page.route("https://cdn.emulatorjs.org/**", async (route) => {
           window.__ejsStub.entries = ["game.cue", "Harvest Moon (Track 1).bin", "Harvest Moon (Track 2).bin", "scph5501.bin"].filter(n => text.includes(n));
           window.__ejsStub.ready = true;
         });
+        window.EJS_onGameStart();
       `,
     });
     return;
@@ -203,25 +257,125 @@ check("core default mednafen_psx_hw", stub.defaultOptions?.retroarch_core === "m
 check("save state disimpan di browser", stub.defaultOptions?.["save-state-location"] === "browser");
 check("game URL berupa blob lokal", String(stub.gameUrl).startsWith("blob:"), stub.gameUrl);
 check("game name dan game ID diisi", stub.gameName === "Harvest Moon: Back to Nature" && stub.gameId === 1717);
+check("tombol fullscreen bawaan EmulatorJS dimatikan", stub.buttons?.fullscreen === false, JSON.stringify(stub.buttons));
 check("arsip yang dibuat adalah ZIP valid", stub.signature.join(",") === "80,75,3,4", stub.signature.join(","));
 check("ZIP berisi cue, 2 bin, dan BIOS", stub.entries.length === 4, JSON.stringify(stub.entries));
-check("konfigurasi kontrol sentuh lengkap", ["dpad", "cross", "circle", "square", "triangle", "l1", "r1", "start", "select"].every((id) => stub.gamepadIds.includes(id)), stub.gamepadIds.join(","));
 check("kontrol keyboard diisi", stub.keyboardButtons >= 12, String(stub.keyboardButtons));
 check("file game tidak diunggah ke server lain", [...requestedOrigins].every((origin) => origin === new URL(BASE).origin || origin === "https://cdn.emulatorjs.org"), [...requestedOrigins].join(","));
+
+// 8) Kontrol sentuh: default sembunyi di desktop, bisa ditampilkan, ikon & input benar.
+check("loading tertutup dan game dianggap berjalan", (await page.locator("#gameLoading").isHidden()) && (await page.evaluate(() => document.getElementById("gameShell").classList.contains("is-running"))));
+check("bar tombol game terlihat", await page.locator("#gameBar").isVisible());
+check("kontrol sentuh default sembunyi di desktop", await page.locator("#touchControls").isHidden());
+check("label tombol kontrol benar saat sembunyi", (await page.locator("#touchToggleLabel").innerText()) === "Kontrol: Sembunyi");
+
+await page.locator("#touchToggle").click();
+check("tombol Kontrol menampilkan kontrol sentuh", await page.locator("#touchControls").isVisible());
+check("label tombol kontrol berubah saat tampil", (await page.locator("#touchToggleLabel").innerText()) === "Kontrol: Tampil");
+check("aria-pressed tombol kontrol = true", (await page.locator("#touchToggle").getAttribute("aria-pressed")) === "true");
+
+const controls = await page.evaluate(() => {
+  const buttons = [...document.querySelectorAll("#touchControls .tc-btn[data-input]")];
+  return {
+    count: buttons.length,
+    inputs: buttons.map((b) => Number(b.dataset.input)).sort((a, b) => a - b),
+    shoulders: ["L1", "L2", "R1", "R2"].filter((label) => buttons.some((b) => b.getAttribute("aria-label") === label && b.textContent.trim() === label)),
+    icons: buttons.filter((b) => b.querySelector("svg use")?.getAttribute("href")?.startsWith("#i-")).length,
+    actionIcons: [...document.querySelectorAll("#touchControls .tc-action svg use")].map((u) => u.getAttribute("href")),
+    dpadIcons: [...document.querySelectorAll("#touchControls .tc-dpad svg use")].map((u) => u.getAttribute("href")),
+    pillText: [...document.querySelectorAll("#touchControls .tc-pill")].map((b) => b.textContent.trim()),
+    hasFullscreenInLogo: false,
+  };
+});
+check("ada 14 tombol sentuh dengan input PS1 lengkap", controls.count === 14 && controls.inputs.join(",") === "0,1,2,3,4,5,6,7,8,9,10,11,12,13", JSON.stringify(controls.inputs));
+check("empat tombol bahu punya label L1/L2/R1/R2", controls.shoulders.length === 4, JSON.stringify(controls.shoulders));
+check("10 tombol berikon SVG (D-pad, aksi, Start, Select)", controls.icons === 10, String(controls.icons));
+check("ikon aksi adalah simbol PS", controls.actionIcons.join(",") === "#i-triangle,#i-square,#i-circle,#i-cross", controls.actionIcons.join(","));
+check("ikon D-pad adalah panah", controls.dpadIcons.join(",") === "#i-up,#i-left,#i-right,#i-down", controls.dpadIcons.join(","));
+check("tombol Start/Select berlabel", controls.pillText.join(",") === "Select,Start", controls.pillText.join(","));
+
+const inputMap = await page.evaluate(() => {
+  const log = [];
+  for (const button of document.querySelectorAll("#touchControls .tc-btn[data-input]")) {
+    const input = Number(button.dataset.input);
+    const down = new PointerEvent("pointerdown", { pointerId: 40 + input, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true });
+    button.dispatchEvent(down);
+    const pressedClass = button.classList.contains("is-pressed");
+    const afterDown = window.__inputs.at(-1);
+    const up = new PointerEvent("pointerup", { pointerId: 40 + input, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true });
+    button.dispatchEvent(up);
+    log.push({ input, pressedClass, down: afterDown, up: window.__inputs.at(-1), releasedClass: !button.classList.contains("is-pressed") });
+  }
+  return log;
+});
+check("setiap tombol mengirim input 1 saat ditekan dan 0 saat dilepas", inputMap.every((r) => r.down[0] === 0 && r.down[1] === r.input && r.down[2] === 1 && r.up[1] === r.input && r.up[2] === 0), JSON.stringify(inputMap.filter((r) => !(r.down[2] === 1 && r.up[2] === 0))));
+check("efek visual is-pressed muncul saat ditekan dan hilang saat dilepas", inputMap.every((r) => r.pressedClass && r.releasedClass));
+
+// 9) Layout kontrol sentuh di berbagai ukuran HP.
+for (const [label, width, height] of [["portrait 390x844", 390, 844], ["landscape 844x390", 844, 390], ["portrait kecil 360x640", 360, 640]]) {
+  await page.setViewportSize({ width, height });
+  await sleep(150);
+  const layout = await touchLayout(page);
+  check(`kontrol sentuh ${label}: 14 tombol di dalam layar`, layout.count === 14 && layout.outside.length === 0 && !layout.overflowX, JSON.stringify(layout));
+  check(`kontrol sentuh ${label}: tombol tidak saling tumpang tindih`, layout.overlaps.length === 0, layout.overlaps.join(", "));
+  check(`kontrol sentuh ${label}: bar tombol di dalam layar`, !layout.barOutside);
+  check(`kontrol sentuh ${label}: ukuran tombol nyaman (lebar >= 40px, tinggi >= 32px)`, layout.minWidth >= 40 && layout.minHeight >= 32, `${layout.minWidth}x${layout.minHeight}`);
+  if (label === "landscape 844x390") await page.screenshot({ path: "test-results/mobile-controls-landscape.png" });
+  if (label === "portrait 390x844") await page.screenshot({ path: "test-results/mobile-controls-portrait.png" });
+}
+
+// 10) Fullscreen: tombol Layar penuh dan Keluar penuh.
+await page.setViewportSize({ width: 844, height: 390 });
+await page.locator("#fsBtn").click();
+await page.waitForFunction(() => document.fullscreenElement?.id === "gameShell", null, { timeout: 3000 }).catch(() => {});
+const fsEntered = await page.evaluate(() => document.fullscreenElement?.id === "gameShell");
+check("tombol Layar penuh masuk mode fullscreen", fsEntered);
+if (fsEntered) {
+  check("label berubah menjadi Keluar penuh", (await page.locator("#fsLabel").innerText()) === "Keluar penuh");
+  check("ikon tombol berubah menjadi keluar fullscreen", (await page.locator("#fsIcon").getAttribute("href")) === "#i-collapse");
+  const fsState = await page.evaluate(() => {
+    const shell = document.getElementById("gameShell").getBoundingClientRect();
+    const tc = document.getElementById("touchControls");
+    const bar = document.getElementById("gameBar");
+    return {
+      fills: Math.abs(shell.width - window.innerWidth) <= 1 && Math.abs(shell.height - window.innerHeight) <= 1,
+      controlsVisible: !tc.hidden && getComputedStyle(tc).display !== "none",
+      barVisible: !bar.hidden && getComputedStyle(bar).display !== "none",
+      barInShell: document.getElementById("gameShell").contains(bar) && document.getElementById("gameShell").contains(tc),
+    };
+  });
+  check("layar game mengisi seluruh layar saat fullscreen", fsState.fills);
+  check("kontrol sentuh dan bar tombol tetap terlihat di fullscreen", fsState.controlsVisible && fsState.barVisible && fsState.barInShell, JSON.stringify(fsState));
+  const fsLayout = await touchLayout(page);
+  check("kontrol sentuh tidak terpotong saat fullscreen", fsLayout.outside.length === 0 && fsLayout.overlaps.length === 0, JSON.stringify(fsLayout));
+  await page.screenshot({ path: "test-results/mobile-fullscreen-landscape.png" });
+  await page.locator("#fsBtn").click();
+  await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 3000 }).catch(() => {});
+  check("tombol Keluar penuh keluar dari fullscreen", await page.evaluate(() => document.fullscreenElement === null));
+  check("label kembali menjadi Layar penuh", (await page.locator("#fsLabel").innerText()) === "Layar penuh");
+}
+
+// 11) Sembunyikan lagi kontrol sentuh, pilihan tersimpan di localStorage.
+await page.locator("#touchToggle").click();
+check("tombol Kontrol menyembunyikan kontrol sentuh", await page.locator("#touchControls").isHidden());
+check("pilihan kontrol sentuh tersimpan di localStorage", (await page.evaluate(() => localStorage.getItem("hmbtn-touch"))) === "off");
+check("label kembali menjadi Kontrol: Sembunyi", (await page.locator("#touchToggleLabel").innerText()) === "Kontrol: Sembunyi");
+
 await page.unroute("https://cdn.emulatorjs.org/**");
 await page.reload({ waitUntil: "networkidle" });
 
-// 8) Tampilan HP Android (portrait) dan landscape tidak overflow horizontal.
+// 12) Halaman pemilih di HP tetap rapi dan kontrol sentuh tidak muncul.
 await page.setViewportSize({ width: 390, height: 844 });
-check("HP portrait: tombol Main terlihat dan tidak overflow", (await page.locator("#playBtn").isVisible()) && (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)));
+check("halaman pemilih HP portrait: tombol Main terlihat dan tidak overflow", (await page.locator("#playBtn").isVisible()) && (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)));
+check("kontrol sentuh tetap tersembunyi di halaman pemilih", await page.locator("#touchControls").isHidden());
 await page.screenshot({ path: "test-results/mobile-portrait.png", fullPage: true });
 await page.setViewportSize({ width: 844, height: 390 });
-check("HP landscape: tombol Main terlihat dan tidak overflow", (await page.locator("#playBtn").isVisible()) && (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)));
+check("halaman pemilih HP landscape: tombol Main terlihat dan tidak overflow", (await page.locator("#playBtn").isVisible()) && (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)));
 await page.screenshot({ path: "test-results/mobile-landscape.png" });
 await page.setViewportSize({ width: 1280, height: 900 });
 await page.screenshot({ path: "test-results/desktop-saved.png", fullPage: true });
 
-// 9) Hapus file.
+// 13) Hapus file.
 page.once("dialog", (dialog) => dialog.accept());
 await page.locator("#deleteBtn").click();
 await page.locator("#pickerCard").waitFor({ state: "visible", timeout: 5000 });
