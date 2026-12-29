@@ -520,31 +520,43 @@ kbd {
 
 /* ---------- Game view ---------- */
 
+.svg-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
 .game {
   position: fixed;
   inset: 0;
   z-index: 20;
-  display: flex;
-  flex-direction: column;
   background: #000;
 }
 
 .game-shell {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
   width: 100%;
+  height: 100%;
   background: #000;
+  overflow: hidden;
 }
 
-.game-shell:fullscreen {
+.game-shell:fullscreen,
+.game-shell:-webkit-full-screen {
   width: 100vw;
   height: 100vh;
+  background: #000;
 }
 
 #game {
   width: 100%;
   height: 100%;
+}
+
+/* Kontrol virtual bawaan EmulatorJS dimatikan; aplikasi memakai kontrol sentuh sendiri. */
+#game .ejs_virtualGamepad_parent {
+  display: none !important;
 }
 
 .game-loading {
@@ -593,64 +605,354 @@ kbd {
   }
 }
 
+/* ---------- Bar tombol layar game (Keluar / Kontrol / Layar penuh) ---------- */
+
 .gamebar {
-  flex: 0 0 auto;
+  position: absolute;
+  top: calc(6px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
   display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 12px);
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(8, 15, 10, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.gbtn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-  background: #080f0a;
-  border-top: 1px solid #1c2a20;
+  gap: 5px;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f2f8f2;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.74rem;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
 }
 
-.gamebar .btn {
-  flex: 1 1 0;
-  max-width: 220px;
-  min-height: 42px;
-  padding: 8px 12px;
-  font-size: 0.86rem;
+.gbtn:active {
+  transform: scale(0.96);
 }
 
-/* Di layar sentuh, kontrol virtual EmulatorJS butuh ruang; bar bawah dibuat lebih tipis. */
-@media (pointer: coarse) {
+.gbtn:focus-visible {
+  outline: 2px solid rgba(126, 200, 80, 0.7);
+  outline-offset: 1px;
+}
+
+.gbtn__icon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  display: block;
+}
+
+.gbtn--primary {
+  background: rgba(126, 200, 80, 0.92);
+  border-color: rgba(214, 255, 180, 0.65);
+  color: #08120a;
+}
+
+.gbtn[aria-pressed="true"]:not(.gbtn--primary) {
+  background: rgba(126, 200, 80, 0.32);
+  border-color: rgba(126, 200, 80, 0.75);
+  color: #e9ffd9;
+}
+
+/* ---------- Kontrol sentuh (ikon SVG, semi transparan) ---------- */
+
+.touch-controls {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  --tc-dpad: clamp(42px, 13vw, 58px);
+  --tc-act: clamp(46px, 14vw, 62px);
+  --tc-bottom: calc(98px + env(safe-area-inset-bottom));
+  --tc-side: max(10px, env(safe-area-inset-left));
+  --tc-side-right: max(10px, env(safe-area-inset-right));
+}
+
+/* Kontrol hanya tampil setelah game benar-benar berjalan. */
+.game-shell:not(.is-running) .touch-controls {
+  display: none;
+}
+
+.tc-shoulders {
+  position: absolute;
+  top: calc(48px + env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  padding-left: max(8px, env(safe-area-inset-left));
+  padding-right: max(8px, env(safe-area-inset-right));
+  pointer-events: none;
+}
+
+.tc-shoulder-group {
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.tc-btn {
+  pointer-events: auto;
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: rgba(255, 255, 255, 0.94);
+  background: rgba(10, 20, 14, 0.46);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  opacity: 0.9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.06s ease, background 0.08s ease, border-color 0.08s ease, opacity 0.08s ease, color 0.08s ease;
+}
+
+.tc-btn:focus {
+  outline: none;
+}
+
+/* Efek saat tombol ditekan. */
+.tc-btn.is-pressed {
+  background: rgba(126, 200, 80, 0.62);
+  border-color: rgba(214, 255, 180, 0.95);
+  color: #07130a;
+  opacity: 1;
+  transform: scale(0.93);
+  box-shadow: 0 0 0 3px rgba(126, 200, 80, 0.25), inset 0 0 14px rgba(255, 255, 255, 0.25);
+}
+
+.tc-shoulder {
+  width: max(48px, calc(var(--tc-dpad) * 1.12));
+  height: max(34px, calc(var(--tc-dpad) * 0.7));
+  border-radius: 12px 12px 10px 10px;
+  font-weight: 800;
+  font-size: 0.84rem;
+  letter-spacing: 0.04em;
+  color: #f4fbf4;
+}
+
+.tc-dpad {
+  position: absolute;
+  left: var(--tc-side);
+  bottom: var(--tc-bottom);
+  display: grid;
+  grid-template-columns: repeat(3, var(--tc-dpad));
+  grid-template-rows: repeat(3, var(--tc-dpad));
+  grid-template-areas:
+    ". up ."
+    "left mid right"
+    ". down .";
+  gap: 3px;
+  pointer-events: none;
+}
+
+/* Titik kecil di tengah D-pad. */
+.tc-dpad::after {
+  content: "";
+  grid-area: mid;
+  justify-self: center;
+  align-self: center;
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  pointer-events: none;
+}
+
+.tc-dpad-btn {
+  border-radius: 13px;
+}
+
+.tc-up {
+  grid-area: up;
+}
+
+.tc-down {
+  grid-area: down;
+}
+
+.tc-left {
+  grid-area: left;
+}
+
+.tc-right {
+  grid-area: right;
+}
+
+.tc-dpad-btn .tc-icon {
+  width: 54%;
+  height: 54%;
+}
+
+.tc-center {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--tc-bottom) + var(--tc-act) * 3 + 14px);
+  display: flex;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.tc-pill {
+  height: 38px;
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.tc-pill .tc-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.tc-actions {
+  position: absolute;
+  right: var(--tc-side-right);
+  bottom: var(--tc-bottom);
+  display: grid;
+  grid-template-columns: repeat(3, var(--tc-act));
+  grid-template-rows: repeat(3, var(--tc-act));
+  grid-template-areas:
+    ". tri ."
+    "sq . cir"
+    ". cross .";
+  gap: 3px;
+  pointer-events: none;
+}
+
+.tc-action {
+  border-radius: 50%;
+}
+
+.tc-action .tc-icon {
+  width: 56%;
+  height: 56%;
+}
+
+.tc-tri {
+  grid-area: tri;
+}
+
+.tc-sq {
+  grid-area: sq;
+}
+
+.tc-cir {
+  grid-area: cir;
+}
+
+.tc-crossbtn {
+  grid-area: cross;
+}
+
+/* Warna ikon tombol aksi mengikuti gaya tombol PlayStation. */
+.tc-triangle {
+  color: #8fe9a0;
+}
+
+.tc-circle {
+  color: #ff9188;
+}
+
+.tc-cross {
+  color: #93b9ff;
+}
+
+.tc-square {
+  color: #ffa6d3;
+}
+
+.tc-icon {
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* ---------- Penyesuaian HP ---------- */
+
+/* HP landscape dengan layar pendek: tombol sedikit lebih kecil, ruang lebih lega. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch-controls {
+    --tc-dpad: clamp(40px, 12vh, 52px);
+    --tc-act: clamp(44px, 13vh, 56px);
+    --tc-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .tc-shoulders {
+    top: calc(8px + env(safe-area-inset-top));
+  }
+  .tc-pill {
+    height: 34px;
+    padding: 0 10px;
+    font-size: 0.72rem;
+  }
   .gamebar {
-    padding-top: 4px;
-    padding-bottom: calc(4px + env(safe-area-inset-bottom));
+    padding: 3px;
   }
-  .gamebar .btn {
-    min-height: 36px;
-    font-size: 0.8rem;
-  }
-}
-
-/* Landscape di HP: hilangkan bar bawah agar kontrol virtual lega, sisakan tombol fullscreen kecil. */
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
-  .gamebar {
-    position: absolute;
-    top: calc(6px + env(safe-area-inset-top));
-    right: calc(8px + env(safe-area-inset-right));
-    z-index: 9;
-    padding: 0;
-    background: transparent;
-    border: 0;
-    gap: 6px;
-  }
-  .gamebar .btn {
-    flex: 0 0 auto;
-    min-height: 34px;
-    padding: 6px 10px;
-    font-size: 0.74rem;
-    background: rgba(8, 15, 10, 0.72);
-    border-color: rgba(255, 255, 255, 0.16);
-    color: #fff;
-  }
-  .gamebar .btn--primary {
-    background: rgba(126, 200, 80, 0.85);
-    color: #08120a;
+  .gbtn {
+    min-height: 32px;
+    padding: 6px 8px;
+    font-size: 0.72rem;
   }
 }
 
-/* ---------- Layar kecil ---------- */
+/* HP portrait sangat sempit: tombol sedikit lebih rapat. */
+@media (max-width: 360px) {
+  .touch-controls {
+    --tc-side: max(6px, env(safe-area-inset-left));
+    --tc-side-right: max(6px, env(safe-area-inset-right));
+  }
+  .tc-pill {
+    padding: 0 9px;
+    font-size: 0.7rem;
+  }
+  .gbtn {
+    padding: 6px 7px;
+    font-size: 0.7rem;
+  }
+  .gbtn__icon {
+    display: none;
+  }
+}
+
+/* ---------- Layar kecil (halaman pemilih) ---------- */
 
 @media (max-width: 520px) {
   .saved__actions {
