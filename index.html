@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b120d" />
+    <meta
+      name="description"
+      content="Main Harvest Moon: Back to Nature (PS1) di browser dengan file .cue dan .bin milikmu sendiri. File game tersimpan di browser perangkatmu, tidak diunggah ke server."
+    />
+    <title>Harvest Moon: Back to Nature — Main di Browser</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1c12'/%3E%3Cpath d='M32 52C18 44 14 30 16 18c12 2 26 10 28 24 1 5-2 9-12 10z' fill='%237ec850'/%3E%3Cpath d='M32 52c0-12-4-22-12-30' stroke='%230f1c12' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar" id="topbar">
+        <div class="brand">
+          <span class="brand__leaf" aria-hidden="true">🌿</span>
+          <span class="brand__name">Harvest Moon: Back to Nature</span>
+        </div>
+      </header>
+
+      <main>
+        <!-- ===== Mode Memilih / Menu ===== -->
+        <section id="setupView" class="setup" aria-labelledby="pageTitle">
+          <div class="hero">
+            <p class="eyebrow">PlayStation 1 · jalan di browser</p>
+            <h1 id="pageTitle">Harvest Moon: Back&nbsp;to&nbsp;Nature</h1>
+            <p class="lede">
+              Mainkan game petualangan pertanian klasik langsung dari browser. Kamu cukup menyediakan file
+              <strong>.cue</strong> dan <strong>.bin</strong> milikmu sendiri.
+            </p>
+            <p class="lede lede--small">
+              File game disimpan di penyimpanan browser HP/komputermu sendiri. File tidak diunggah ke server mana pun,
+              jadi cukup pilih sekali dan berikutnya tinggal tekan <strong>Main</strong>.
+            </p>
+          </div>
+
+          <!-- File game tersimpan -->
+          <section class="card saved" id="savedCard" hidden aria-live="polite">
+            <div class="saved__info">
+              <span class="badge">Siap dimainkan</span>
+              <h2 class="saved__name" id="savedName">-</h2>
+              <p class="saved__meta" id="savedMeta"></p>
+            </div>
+            <div class="saved__actions">
+              <button type="button" class="btn btn--primary btn--play" id="playBtn">
+                <span aria-hidden="true">▶</span> Main
+              </button>
+              <button type="button" class="btn btn--ghost" id="changeBtn">Ganti file</button>
+              <button type="button" class="btn btn--danger-ghost" id="deleteBtn">Hapus file</button>
+            </div>
+          </section>
+
+          <!-- Pemilih file -->
+          <section class="card picker" id="pickerCard" aria-labelledby="pickerTitle">
+            <h2 id="pickerTitle">Pilih file game</h2>
+            <p class="card__hint">
+              Pilih file <strong>.cue</strong> beserta <strong>semua file .bin</strong> yang dirujuknya. Untuk game
+              multi-track, pilih .cue dan seluruh track .bin sekaligus (bisa lewat drag &amp; drop).
+            </p>
+
+            <div
+              class="dropzone"
+              id="dropZone"
+              role="button"
+              tabindex="0"
+              aria-label="Pilih atau jatuhkan file .cue dan .bin di sini"
+            >
+              <div class="dropzone__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 16V4" />
+                  <path d="m7 9 5-5 5 5" />
+                  <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                </svg>
+              </div>
+              <p class="dropzone__title">Ketuk untuk memilih file</p>
+              <p class="dropzone__sub">atau jatuhkan file .cue dan .bin ke sini</p>
+              <p class="dropzone__types">.cue + .bin (satu atau beberapa track)</p>
+            </div>
+            <input id="gameInput" class="visually-hidden" type="file" accept=".cue,.bin" multiple tabindex="-1" />
+
+            <ul class="picklist" id="pickList" hidden></ul>
+            <div class="status" id="status" role="status" aria-live="polite"></div>
+
+            <div class="picker__actions">
+              <button type="button" class="btn btn--primary" id="savePlayBtn" hidden>Simpan &amp; Main</button>
+              <button type="button" class="btn btn--ghost" id="cancelPickBtn" hidden>Batal</button>
+            </div>
+          </section>
+
+          <!-- BIOS opsional -->
+          <section class="card bios" id="biosCard" aria-labelledby="biosTitle">
+            <div class="bios__head">
+              <div>
+                <h2 id="biosTitle">BIOS PlayStation <span class="optional">opsional</span></h2>
+                <p class="card__hint">
+                  Game dicoba berjalan tanpa BIOS lebih dulu. Kalau gambar tidak muncul atau game gagal boot, tambahkan
+                  file BIOS PS1 milikmu (misalnya <code>scph5501.bin</code> untuk region NTSC-U). BIOS juga disimpan di
+                  browser ini saja.
+                </p>
+              </div>
+            </div>
+            <div class="bios__row">
+              <button type="button" class="btn btn--ghost" id="biosChooseBtn">Pilih file BIOS</button>
+              <button type="button" class="btn btn--danger-ghost" id="biosRemoveBtn" hidden>Hapus BIOS</button>
+              <input id="biosInput" class="visually-hidden" type="file" accept=".bin,.BIN" tabindex="-1" />
+            </div>
+            <p class="bios__name" id="biosName"></p>
+          </section>
+
+          <!-- Info kontrol -->
+          <section class="card info" aria-labelledby="infoTitle">
+            <h2 id="infoTitle">Kontrol</h2>
+            <div class="info__grid">
+              <div>
+                <h3>Keyboard (desktop)</h3>
+                <ul class="keys">
+                  <li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> <span>gerak</span></li>
+                  <li><kbd>Z</kbd> <span>✕ (Cross)</span> · <kbd>X</kbd> <span>○ (Circle)</span></li>
+                  <li><kbd>A</kbd> <span>□ (Square)</span> · <kbd>S</kbd> <span>△ (Triangle)</span></li>
+                  <li><kbd>Q</kbd> <span>L1</span> · <kbd>E</kbd> <span>R1</span></li>
+                  <li><kbd>Enter</kbd> <span>Start</span> · <kbd>V</kbd> <span>Select</span></li>
+                </ul>
+              </div>
+              <div>
+                <h3>HP / tablet</h3>
+                <p class="info__text">
+                  Kontrol sentuh muncul otomatis: D-pad, ✕ ○ □ △, L1/R1, Start, dan Select. Gunakan tombol
+                  <strong>Layar penuh</strong> lalu miringkan HP ke landscape. Tombol pengaturan EmulatorJS di bawah
+                  layar game menyediakan <strong>Save State</strong>, <strong>Load State</strong>, dan pilihan lainnya.
+                </p>
+                <p class="info__text">
+                  Save state dan save game disimpan di penyimpanan browser perangkat ini. Jangan hapus data situs kalau
+                  ingin progres tetap ada.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <p class="privacy">
+            Tidak ada file game atau BIOS yang dibundel di situs ini. Semua proses berjalan di browsermu.
+          </p>
+        </section>
+
+        <!-- ===== Mode Bermain ===== -->
+        <section id="gameView" class="game" hidden aria-label="Layar permainan">
+          <div class="game-shell" id="gameShell">
+            <div id="game"></div>
+            <div class="game-loading" id="gameLoading" role="status" aria-live="polite">
+              <div class="spinner" aria-hidden="true"></div>
+              <p id="gameLoadingText">Menyiapkan game…</p>
+            </div>
+          </div>
+          <div class="gamebar" id="gameBar" hidden>
+            <button type="button" class="btn btn--ghost" id="backBtn">Kembali ke menu</button>
+            <button type="button" class="btn btn--ghost" id="exitBtn">Keluar</button>
+            <button type="button" class="btn btn--primary" id="fsBtn">Layar penuh</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <noscript>
+      <p style="padding: 24px; color: #f8fafc; background: #0b120d">
+        Aplikasi ini membutuhkan JavaScript untuk menjalankan emulator di browser.
+      </p>
+    </noscript>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
