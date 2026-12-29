@@ -16,6 +16,24 @@
     />
   </head>
   <body>
+    <!-- ===== Ikon SVG inline (dipakai tombol kontrol sentuh & tombol layar game) ===== -->
+    <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 4.5 19.5 13H15v6.5H9V13H4.5Z" fill="currentColor" /></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 19.5 4.5 11H9V4.5h6V11h4.5Z" fill="currentColor" /></symbol>
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="M4.5 12 13 4.5V9h6.5v6H13v4.5Z" fill="currentColor" /></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="M19.5 12 11 19.5V15H4.5V9H11V4.5Z" fill="currentColor" /></symbol>
+      <symbol id="i-triangle" viewBox="0 0 24 24"><path d="M12 4.8 20.4 19H3.6Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" /></symbol>
+      <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.4" fill="none" stroke="currentColor" stroke-width="2.4" /></symbol>
+      <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" /></symbol>
+      <symbol id="i-square" viewBox="0 0 24 24"><rect x="5.2" y="5.2" width="13.6" height="13.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="2.4" /></symbol>
+      <symbol id="i-start" viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12Z" fill="currentColor" /></symbol>
+      <symbol id="i-select" viewBox="0 0 24 24"><path d="M4.5 7.5h15M4.5 12h15M4.5 16.5h9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4.5 9V4.5H9M20 9V4.5h-4.5M4.5 15v4.5H9M20 15v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M9 4.5V9H4.5M15 4.5V9h4.5M9 19.5V15H4.5M15 19.5V15h4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-gamepad" viewBox="0 0 24 24"><rect x="2.6" y="7" width="18.8" height="10" rx="5" fill="none" stroke="currentColor" stroke-width="1.9" /><path d="M7 10.2v3.6M5.2 12h3.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" /><circle cx="15.4" cy="11" r="1.1" fill="currentColor" /><circle cx="17.8" cy="13.4" r="1.1" fill="currentColor" /></symbol>
+      <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10.5 5.2H6.2A1.7 1.7 0 0 0 4.5 6.9v10.2a1.7 1.7 0 0 0 1.7 1.7h4.3M14.8 8.2 18.6 12l-3.8 3.8M18.6 12H9.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+    </svg>
+
     <div id="app">
       <header class="topbar" id="topbar">
         <div class="brand">
@@ -123,16 +141,21 @@
                   <li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> <span>gerak</span></li>
                   <li><kbd>Z</kbd> <span>✕ (Cross)</span> · <kbd>X</kbd> <span>○ (Circle)</span></li>
                   <li><kbd>A</kbd> <span>□ (Square)</span> · <kbd>S</kbd> <span>△ (Triangle)</span></li>
-                  <li><kbd>Q</kbd> <span>L1</span> · <kbd>E</kbd> <span>R1</span></li>
+                  <li><kbd>Q</kbd> <span>L1</span> · <kbd>E</kbd> <span>R1</span> · <kbd>1</kbd> <span>L2</span> · <kbd>3</kbd> <span>R2</span></li>
                   <li><kbd>Enter</kbd> <span>Start</span> · <kbd>V</kbd> <span>Select</span></li>
                 </ul>
               </div>
               <div>
                 <h3>HP / tablet</h3>
                 <p class="info__text">
-                  Kontrol sentuh muncul otomatis: D-pad, ✕ ○ □ △, L1/R1, Start, dan Select. Gunakan tombol
-                  <strong>Layar penuh</strong> lalu miringkan HP ke landscape. Tombol pengaturan EmulatorJS di bawah
-                  layar game menyediakan <strong>Save State</strong>, <strong>Load State</strong>, dan pilihan lainnya.
+                  Kontrol sentuh muncul otomatis saat game berjalan: D-pad dengan ikon panah, tombol aksi PS (△ ○ ✕ □),
+                  L1/L2/R1/R2, serta Start dan Select. Tombol <strong>Kontrol</strong> di atas layar game untuk
+                  menampilkan atau menyembunyikan kontrol sentuh.
+                </p>
+                <p class="info__text">
+                  Tombol <strong>Layar penuh</strong> masuk ke mode fullscreen dan layar game mengisi seluruh layar.
+                  Miringkan HP ke landscape untuk ruang bermain yang lebih lega. Tombol <strong>Keluar penuh</strong>
+                  tersedia saat fullscreen.
                 </p>
                 <p class="info__text">
                   Save state dan save game disimpan di penyimpanan browser perangkat ini. Jangan hapus data situs kalau
@@ -151,15 +174,81 @@
         <section id="gameView" class="game" hidden aria-label="Layar permainan">
           <div class="game-shell" id="gameShell">
             <div id="game"></div>
+
+            <!-- Kontrol sentuh buatan sendiri (ikon SVG inline) -->
+            <div class="touch-controls" id="touchControls" hidden aria-label="Kontrol sentuh game">
+              <div class="tc-shoulders">
+                <div class="tc-shoulder-group" role="group" aria-label="Tombol bahu kiri">
+                  <button type="button" class="tc-btn tc-shoulder" data-input="10" aria-label="L1" tabindex="-1">L1</button>
+                  <button type="button" class="tc-btn tc-shoulder" data-input="12" aria-label="L2" tabindex="-1">L2</button>
+                </div>
+                <div class="tc-shoulder-group" role="group" aria-label="Tombol bahu kanan">
+                  <button type="button" class="tc-btn tc-shoulder" data-input="11" aria-label="R1" tabindex="-1">R1</button>
+                  <button type="button" class="tc-btn tc-shoulder" data-input="13" aria-label="R2" tabindex="-1">R2</button>
+                </div>
+              </div>
+
+              <div class="tc-dpad" role="group" aria-label="D-pad">
+                <button type="button" class="tc-btn tc-dpad-btn tc-up" data-input="4" aria-label="Atas" tabindex="-1">
+                  <svg class="tc-icon" aria-hidden="true"><use href="#i-up"></use></svg>
+                </button>
+                <button type="button" class="tc-btn tc-dpad-btn tc-left" data-input="6" aria-label="Kiri" tabindex="-1">
+                  <svg class="tc-icon" aria-hidden="true"><use href="#i-left"></use></svg>
+                </button>
+                <button type="button" class="tc-btn tc-dpad-btn tc-right" data-input="7" aria-label="Kanan" tabindex="-1">
+                  <svg class="tc-icon" aria-hidden="true"><use href="#i-right"></use></svg>
+                </button>
+                <button type="button" class="tc-btn tc-dpad-btn tc-down" data-input="5" aria-label="Bawah" tabindex="-1">
+                  <svg class="tc-icon" aria-hidden="true"><use href="#i-down"></use></svg>
+                </button>
+              </div>
+
+              <div class="tc-center" role="group" aria-label="Start dan Select">
+                <button type="button" class="tc-btn tc-pill" data-input="2" aria-label="Select" tabindex="-1">
+                  <svg class="tc-icon" aria-hidden="true"><use href="#i-select"></use></svg>
+                  <span>Select</span>
+                </button>
+                <button type="button" class="tc-btn tc-pill" data-input="3" aria-label="Start" tabindex="-1">
+                  <svg class="tc-icon" aria-hidden="true"><use href="#i-start"></use></svg>
+                  <span>Start</span>
+                </button>
+              </div>
+
+              <div class="tc-actions" role="group" aria-label="Tombol aksi">
+                <button type="button" class="tc-btn tc-action tc-triangle tc-tri" data-input="9" aria-label="Segitiga" tabindex="-1">
+                  <svg class="tc-icon" aria-hidden="true"><use href="#i-triangle"></use></svg>
+                </button>
+                <button type="button" class="tc-btn tc-action tc-square tc-sq" data-input="1" aria-label="Kotak" tabindex="-1">
+                  <svg class="tc-icon" aria-hidden="true"><use href="#i-square"></use></svg>
+                </button>
+                <button type="button" class="tc-btn tc-action tc-circle tc-cir" data-input="8" aria-label="Lingkaran" tabindex="-1">
+                  <svg class="tc-icon" aria-hidden="true"><use href="#i-circle"></use></svg>
+                </button>
+                <button type="button" class="tc-btn tc-action tc-cross tc-crossbtn" data-input="0" aria-label="Silang" tabindex="-1">
+                  <svg class="tc-icon" aria-hidden="true"><use href="#i-cross"></use></svg>
+                </button>
+              </div>
+            </div>
+
             <div class="game-loading" id="gameLoading" role="status" aria-live="polite">
               <div class="spinner" aria-hidden="true"></div>
               <p id="gameLoadingText">Menyiapkan game…</p>
             </div>
-          </div>
-          <div class="gamebar" id="gameBar" hidden>
-            <button type="button" class="btn btn--ghost" id="backBtn">Kembali ke menu</button>
-            <button type="button" class="btn btn--ghost" id="exitBtn">Keluar</button>
-            <button type="button" class="btn btn--primary" id="fsBtn">Layar penuh</button>
+
+            <div class="gamebar" id="gameBar" hidden>
+              <button type="button" class="gbtn" id="exitBtn" aria-label="Keluar ke menu">
+                <svg class="gbtn__icon" aria-hidden="true"><use href="#i-exit"></use></svg>
+                <span>Keluar</span>
+              </button>
+              <button type="button" class="gbtn" id="touchToggle" aria-pressed="false" aria-label="Tampilkan atau sembunyikan kontrol sentuh">
+                <svg class="gbtn__icon" aria-hidden="true"><use href="#i-gamepad"></use></svg>
+                <span id="touchToggleLabel">Kontrol: Sembunyi</span>
+              </button>
+              <button type="button" class="gbtn gbtn--primary" id="fsBtn" aria-pressed="false" aria-label="Masuk layar penuh">
+                <svg class="gbtn__icon" aria-hidden="true"><use id="fsIcon" href="#i-expand"></use></svg>
+                <span id="fsLabel">Layar penuh</span>
+              </button>
+            </div>
           </div>
         </section>
       </main>
