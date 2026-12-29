@@ -30,9 +30,9 @@ Hal yang perlu diketahui:
 - Menjalankan game berarti browser memuat file `.bin` ke memori. Game PS1 sering berukuran 500–700 MB, jadi perangkat
   dengan RAM besar (terutama di HP) lebih nyaman. Ini normal untuk emulator di browser.
 
-### Kontrol
+## Kontrol
 
-**Keyboard (desktop)**
+### Keyboard (desktop)
 
 | Tombol | Fungsi |
 | --- | --- |
@@ -42,13 +42,34 @@ Hal yang perlu diketahui:
 | `A` | □ (Square) |
 | `S` | △ (Triangle) |
 | `Q` / `E` | L1 / R1 |
+| `1` / `3` | L2 / R2 |
 | `Enter` | Start |
 | `V` | Select |
 
-**HP / tablet (layar sentuh)**
+### HP / tablet (layar sentuh)
 
-Kontrol virtual muncul otomatis: D-pad, tombol ✕ ○ □ △, L1/R1, Start, dan Select. Tombol **Layar penuh** tersedia di
-bawah layar game. Di landscape, bar tombol dibuat kecil di pojok supaya kontrol virtual tetap lega.
+Kontrol sentuh tampil otomatis saat game berjalan di perangkat sentuh. Di desktop, kontrol ini sembunyi secara
+default dan bisa ditampilkan lewat tombol **Kontrol** di bagian atas layar game.
+
+- **D-pad** dengan ikon panah (atas, bawah, kiri, kanan).
+- **Tombol aksi PlayStation**: △ (segitiga, hijau), ○ (lingkaran, merah), ✕ (silang, biru), □ (kotak, pink).
+- **L1, L2, R1, R2** dengan label jelas di kiri dan kanan atas.
+- **Select** dan **Start** dengan ikon dan label.
+- Semua ikon adalah SVG inline buatan sendiri di `index.html` (tanpa file gambar), jadi ringan dan tajam.
+- Tombol semi transparan, ukuran nyaman untuk jempol, dan berubah warna/opacity serta mengecil saat ditekan.
+- Tombol **Kontrol: Tampil / Sembunyi** menampilkan atau menyembunyikan kontrol sentuh. Pilihan ini disimpan di
+  `localStorage` browser. Kontrol virtual bawaan EmulatorJS dimatikan dan diganti kontrol ini.
+
+### Layar penuh (fullscreen)
+
+Tombol **Layar penuh** di bar atas layar game memanggil Fullscreen API (`requestFullscreen`, dengan fallback
+`webkitRequestFullscreen`) pada wadah layar game. Setelah masuk fullscreen, aplikasi mencoba mengunci orientasi ke
+landscape lewat `screen.orientation.lock('landscape')` bila browser mendukung. Layar game mengisi seluruh layar dan
+kontrol sentuh serta bar tombol tetap berada di dalam wadah fullscreen, jadi tidak terpotong. Saat fullscreen, label
+tombol berubah menjadi **Keluar penuh** untuk keluar dari mode layar penuh.
+
+Tombol fullscreen bawaan EmulatorJS dimatikan (`EJS_Buttons.fullscreen = false`) supaya tidak bentrok dengan tombol
+fullscreen aplikasi; bila dipakai, fullscreen bawaan hanya akan menutupi kontrol sentuh.
 
 ### Save state dan save game
 
@@ -72,13 +93,26 @@ browser memblokir modul JavaScript dan IndexedDB pada alamat `file://`.
 
 ## Deploy ke Vercel
 
-Situs ini murni statis (HTML, CSS, JavaScript) dan tidak punya langkah build yang wajib. Ada dua cara:
+Repo ini sudah berisi `vercel.json` untuk deploy sebagai static site:
+
+```json
+{
+  "buildCommand": "node scripts/build.mjs",
+  "outputDirectory": "dist",
+  "cleanUrls": true
+}
+```
+
+Artinya: Build Command `node scripts/build.mjs` (sama dengan `npm run build`), Output Directory `dist`, dan tidak ada
+dependensi runtime. Skrip build hanya memakai modul bawaan Node.js.
 
 **A. Lewat dashboard Vercel**
 
-1. Push repo ini ke GitHub.
+1. Push repo ini ke GitHub (branch `main`).
 2. Di [vercel.com/new](https://vercel.com/new), pilih repo `harvest-moon-web`.
-3. Framework Preset: **Other**. Build Command dan Output Directory dikosongkan (root repo sudah berisi `index.html`).
+3. Framework Preset: **Other**. Vercel membaca `vercel.json` secara otomatis; pastikan Build Command
+   `node scripts/build.mjs` dan Output Directory `dist`. Kalau kolom dikosongkan pun, nilai dari `vercel.json` tetap
+   dipakai.
 4. Klik **Deploy**.
 
 **B. Lewat Vercel CLI**
@@ -89,11 +123,7 @@ vercel login
 vercel --prod
 ```
 
-Saat ditanya, pilih setelan default (tidak perlu build command, tidak perlu output directory).
-
-Setelah deploy, folder `src/`, `index.html`, dan `styles.css` langsung tersaji. Folder `dist/`, `node_modules/`, dan
-`tests/` tidak perlu ikut ter-deploy; `dist/` dan `node_modules/` sudah masuk `.gitignore`, dan Vercel hanya menyajikan
-halaman dari root repo.
+Setiap push ke branch `main` akan memicu deploy otomatis bila repo sudah terhubung ke project Vercel.
 
 ## Pengujian
 
@@ -104,19 +134,32 @@ npx playwright install chromium   # sekali saja
 npm run test:e2e    # uji halaman dengan Chromium headless
 ```
 
+`test:e2e` memakai Chromium headless. Di Linux, Chromium butuh pustaka sistem standar (misalnya `libglib2.0`,
+`libnss3`, `libgbm1`, dan font); pasang lewat `npx playwright install-deps chromium` atau pakai mesin yang sudah
+memilikinya.
+
 Yang diuji oleh `test:e2e`:
 
 - halaman terbuka tanpa error console, judul dan pemilih file tampil, klik area unggah membuka file picker;
-- validasi `.cue`/`.bin`: pesan saat `.bin` kurang, `.cue` belum dipilih, nama track yang hilang disebut;
+- validasi `.cue`/`.bin`: pesan saat `.bin` kurang, `.cue` belum dipilih, nama track yang hilang disebut, dan daftar
+  file terpilih tampil;
 - data tersimpan di IndexedDB (cue yang sudah dinormalkan + semua `.bin`), bertahan setelah reload, dan tombol **Main**
   langsung muncul;
 - BIOS opsional tersimpan dan bertahan setelah reload;
 - tombol **Ganti file** (termasuk Batal) dan **Hapus file**;
 - tombol **Main** membuka layar game dan memberi EmulatorJS konfigurasi yang benar (`EJS_core = psx`, core
-  `mednafen_psx_hw`, CDN resmi, kontrol sentuh lengkap, save state di browser, arsip ZIP berisi cue + bin + BIOS).
-  Pada uji ini loader EmulatorJS dicegah sementara agar game tidak benar-benar dijalankan;
-- CDN EmulatorJS dan file core PS1 `mednafen_psx_hw-wasm.data` dapat diakses;
-- tata letak HP portrait dan landscape tidak melebar ke samping.
+  `mednafen_psx_hw`, CDN resmi, tombol fullscreen bawaan mati, save state di browser, arsip ZIP berisi cue + bin +
+  BIOS). Pada uji ini loader EmulatorJS dicegah sementara agar game tidak benar-benar dijalankan;
+- kontrol sentuh: default sembunyi di desktop, tombol **Kontrol** menampilkannya, 14 tombol dengan input PS1 lengkap,
+  ikon SVG untuk D-pad/tombol aksi/Start/Select, label L1/L2/R1/R2, setiap tombol mengirim input 1 saat ditekan dan 0
+  saat dilepas, efek `is-pressed` muncul dan hilang, serta pilihan tampil/sembunyi tersimpan di `localStorage`;
+- tata letak kontrol sentuh di portrait 390×844, landscape 844×390, dan portrait kecil 360×640: semua tombol di dalam
+  layar, tidak saling tumpang tindih, ukuran minimal nyaman, tanpa overflow horizontal;
+- fullscreen: tombol **Layar penuh** masuk mode fullscreen, label berubah menjadi **Keluar penuh**, layar game mengisi
+  seluruh layar, kontrol sentuh dan bar tombol tetap terlihat serta tidak terpotong, lalu tombol **Keluar penuh**
+  keluar dari fullscreen;
+- halaman pemilih file di HP portrait dan landscape tetap rapi, dan kontrol sentuh tidak muncul di halaman itu;
+- CDN EmulatorJS dan file core PS1 `mednafen_psx_hw-wasm.data` dapat diakses.
 
 ## Yang tidak dibundel
 
@@ -127,13 +170,15 @@ berekstensi game atau nama yang mirip BIOS di folder publik.
 ## Struktur
 
 ```
-index.html          halaman utama
-styles.css          tampilan (responsif, ramah layar sentuh)
-src/main.js         alur UI, simpan/muat, menjalankan EmulatorJS
-src/db.js           penyimpanan IndexedDB (game dan BIOS)
-src/cue.js          parser dan pemeriksa .cue
-src/zip.js          pembuat ZIP "store" di browser
-scripts/build.mjs   build statis ke dist/ + pemeriksaan keamanan
-scripts/serve.mjs   server statis untuk mencoba lokal
-tests/              uji unit dan uji Playwright
+index.html              halaman utama + sprite ikon SVG inline + markup kontrol sentuh
+styles.css              tampilan (responsif, ramah layar sentuh, gaya kontrol & fullscreen)
+src/main.js             alur UI, simpan/muat, fullscreen, menjalankan EmulatorJS
+src/touch-controls.js   kontrol sentuh: tombol, efek tekan, tampil/sembunyi, kirim input ke EmulatorJS
+src/db.js               penyimpanan IndexedDB (game dan BIOS)
+src/cue.js              parser dan pemeriksa .cue
+src/zip.js              pembuat ZIP "store" di browser
+scripts/build.mjs       build statis ke dist/ + pemeriksaan keamanan
+scripts/serve.mjs       server statis untuk mencoba lokal
+vercel.json             setelan static site Vercel (build command + output directory)
+tests/                  uji unit dan uji Playwright
 ```
