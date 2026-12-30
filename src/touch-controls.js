@@ -11,9 +11,9 @@ export function detectTouchDevice() {
 }
 
 /**
- * @param {{container: HTMLElement, toggleButton?: HTMLElement|null, toggleLabel?: HTMLElement|null}} opts
+ * @param {{container: HTMLElement, toggleButton?: HTMLElement|null, toggleLabel?: HTMLElement|null, onChange?: ((visible: boolean) => void)|null}} opts
  */
-export function createTouchControls({ container, toggleButton = null, toggleLabel = null }) {
+export function createTouchControls({ container, toggleButton = null, toggleLabel = null, onChange = null }) {
   let visible = false;
   const pressed = new Map(); // pointerId -> tombol yang sedang ditekan
   const buttons = Array.from(container.querySelectorAll(".tc-btn[data-input]"));
@@ -88,6 +88,7 @@ export function createTouchControls({ container, toggleButton = null, toggleLabe
     container.hidden = !visible;
     if (toggleButton) toggleButton.setAttribute("aria-pressed", String(visible));
     if (toggleLabel) toggleLabel.textContent = visible ? "Kontrol: Tampil" : "Kontrol: Sembunyi";
+    if (onChange) onChange(visible);
   }
 
   function setVisible(next, persist = true) {
