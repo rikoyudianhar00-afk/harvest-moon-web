@@ -1,8 +1,8 @@
 // Penyimpanan lokal di browser (IndexedDB). Tidak ada data yang dikirim ke server.
 
 const DB_NAME = "harvest-moon-web";
-const DB_VERSION = 1;
-const STORES = ["game", "bios"];
+const DB_VERSION = 2;
+const STORES = ["game", "bios", "mods"];
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -44,3 +44,11 @@ export const deleteGame = () => withStore("game", "readwrite", (store) => store.
 export const getBios = () => withStore("bios", "readonly", (store) => store.get("current"));
 export const saveBios = (record) => withStore("bios", "readwrite", (store) => store.put(record, "current"));
 export const deleteBios = () => withStore("bios", "readwrite", (store) => store.delete("current"));
+
+// Mod pengguna: setiap mod disimpan dengan id sendiri di store "mods".
+export const listMods = async () => {
+  const all = await withStore("mods", "readonly", (store) => store.getAll());
+  return Array.isArray(all) ? all.sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0)) : [];
+};
+export const putMod = (record) => withStore("mods", "readwrite", (store) => store.put(record, record.id));
+export const deleteModById = (id) => withStore("mods", "readwrite", (store) => store.delete(id));

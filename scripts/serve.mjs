@@ -1,4 +1,5 @@
 // Server statis kecil untuk mencoba hasil build secara lokal.
+// Ikut menyajikan /api/gamebanana memakai fungsi serverless yang sama dengan Vercel.
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
@@ -17,9 +18,22 @@ const types = {
   ".ico": "image/x-icon",
 };
 
+let apiHandler = null;
+try {
+  const mod = await import("../api/gamebanana.js");
+  apiHandler = mod.default;
+} catch {
+  /* fungsi API tidak tersedia; server statis tetap jalan */
+}
+
 createServer(async (req, res) => {
   try {
-    const urlPath = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    const url = new URL(req.url, "http://localhost");
+    const urlPath = decodeURIComponent(url.pathname);
+    if (urlPath === "/api/gamebanana" && apiHandler) {
+      await apiHandler(req, res);
+      return;
+    }
     let file = normalize(join(dir, urlPath));
     if (!file.startsWith(dir)) throw new Error("forbidden");
     let info = await stat(file).catch(() => null);
