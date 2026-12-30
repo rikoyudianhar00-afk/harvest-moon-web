@@ -1,7 +1,8 @@
 # Harvest Moon: Back to Nature — Main di Browser
 
 Aplikasi web statis untuk memainkan **Harvest Moon: Back to Nature (PlayStation 1)** langsung di browser memakai
-[EmulatorJS](https://emulatorjs.org) dengan core PS1 `mednafen_psx_hw`.
+[EmulatorJS](https://emulatorjs.org). Tersedia dua preset grafis: **Lancar / Hemat** (core `pcsx_rearmed`) dan
+**Normal / HD** (core `mednafen_psx_hw`).
 
 Repo ini **tidak berisi file game atau BIOS**. Kamu memakai file `.cue` dan `.bin` milikmu sendiri. File itu
 disimpan di IndexedDB browser perangkatmu dan **tidak pernah diunggah ke server**.
@@ -30,7 +31,63 @@ Hal yang perlu diketahui:
 - Menjalankan game berarti browser memuat file `.bin` ke memori. Game PS1 sering berukuran 500–700 MB, jadi perangkat
   dengan RAM besar (terutama di HP) lebih nyaman. Ini normal untuk emulator di browser.
 
+## Mode performa (Lancar / Hemat dan Normal / HD)
+
+Preset grafis bisa dipilih di **☰ Menu → Preset grafis** saat game berjalan. Pilihan disimpan di `localStorage`
+(`hmbtn-gfx`). Default di HP/tablet sentuh adalah **Lancar / Hemat**; di desktop **Normal / HD**. Mengganti preset saat
+game berjalan akan menyimpan pilihan lalu memuat ulang game secara otomatis dengan core yang baru (karena core PS1
+hanya bisa dipilih saat emulator dimulai).
+
+- **Lancar / Hemat** memakai core `pcsx_rearmed` (tersedia di CDN EmulatorJS stable), `shader: disabled`,
+  `vsync: disabled`, FPS overlay disembunyikan, `pcsx_rearmed_frameskip_type: "Auto (Threshold)"` dengan ambang 45%
+  (melewati frame otomatis saat buffer audio mulai menipis), `pcsx_rearmed_dithering: disabled`,
+  `pcsx_rearmed_spu_reverb: disabled`, `pcsx_rearmed_spu_interpolation: Simple`, dan enhanced resolution mati.
+- **Normal / HD** memakai core `mednafen_psx_hw` dengan resolusi internal 2x, dithering mati, filter tekstur
+  `nearest`, tanpa shader.
+- CSS di layar game dikurangi: `backdrop-filter` dihapus dari bar game; pada mode hemat semua transisi/animasi dan
+  bayangan di layar game dimatikan lewat `html[data-perf="low"]`.
+- Setelan EmulatorJS lama untuk game ini dihapus sebelum boot supaya preset yang dipilih selalu dipakai.
+- Catatan jujur: EmulatorJS versi stable menulis `audio_latency = 64` secara tetap di `retroarch.cfg` dan tidak
+  menyediakan opsi publik untuk memperbesar buffer audio. Beban audio dikurangi lewat opsi SPU dan frameskip otomatis
+  di atas, bukan lewat buffer yang lebih besar.
+
+## Menu ☰ (pause)
+
+Tombol **☰ Menu** di bar atas layar game membuka panel menu dan menjeda emulator (`EJS_emulator.pause()`, dengan
+fallback `gameManager.toggleMainLoop(0)`). Panel tetap terbuka sampai kamu menekan tombol tutup (✕) atau menekan area
+di luar panel (backdrop); setelah ditutup, game lanjut lagi (`EJS_emulator.play()`). Bar tombol tidak pernah
+menyembunyikan diri, termasuk saat panel terbuka. Isi panel: preset grafis, **Mod Manager**, **Mapping**,
+**Kontrol sentuh (Tampil/Sembunyi)**, **Layar penuh**, dan **Keluar ke halaman utama**.
+
+## Mod Manager dan GameBanana
+
+Mod Manager ada di **☰ Menu → Mod Manager**.
+
+- **Mod dari GameBanana** diambil lewat fungsi serverless `api/gamebanana.js` (endpoint `/api/gamebanana`) yang
+  memanggil API publik GameBanana `apiv11` (tanpa scrape, tanpa login, tanpa melewati CAPTCHA). Hasil di-cache di memori
+  dan header cache Vercel (`s-maxage=600`). Setiap mod menampilkan nama, author, kategori, game, deskripsi singkat, dan
+  tombol **Buka & unduh di GameBanana** ke halaman resmi. GameBanana belum punya halaman khusus
+  Harvest Moon: Back to Nature (PS1), jadi daftar diambil dari game Harvest Moon yang ada di GameBanana dan UI
+  menjelaskannya. Kalau API gagal, UI menampilkan pesan gagal dan link pencarian GameBanana.
+- **Mod dari perangkat** disimpan di IndexedDB (store `mods`), bisa diaktifkan/nonaktifkan dan dihapus.
+- **Yang benar-benar diterapkan saat boot:** patch **PPF** (`.ppf`, versi 1.0/2.0/3.0, parser di `src/ppf.js`) yang
+  aktif diterapkan ke file `.bin` pertama (track data) sebelum ZIP dibuat untuk EmulatorJS. Penerapan hanya menyalin
+  bagian yang berubah sehingga tidak menggandakan seluruh file game di memori.
+- **Yang tidak didukung:** file `.bin`/`.cue` hasil modifikasi harus dipilih lewat **Ganti file** di halaman utama;
+  *texture pack* tidak didukung core PS1 yang tersedia di EmulatorJS; file PC (`.exe`, `.dll`, `.pak`, dan aset PC)
+  atau arsip ditolak dengan pesan jelas **"Tidak kompatibel dengan versi PS1/browser"**. Mod yang tidak kompatibel
+  tidak bisa diaktifkan.
+
 ## Kontrol
+
+### Mapping keyboard dan kontroler
+
+Semua 14 tombol PS1 (D-pad, △ ○ ✕ □, L1, L2, R1, R2, Start, Select) bisa dipetakan ulang di **☰ Menu → Mapping**.
+Klik tombol **Keyboard** atau **Kontroler** pada baris tombol PS1, lalu tekan tombol baru di perangkat. Untuk kontroler,
+aplikasi memakai Gamepad API (`navigator.getGamepads`), mendeteksi tombol yang ditekan saat proses mapping, menampilkan
+nama kontroler yang terhubung, dan terus melakukan polling agar input kontroler masuk ke game. Mapping disimpan di
+`localStorage` (`hmbtn-mapping`), ada tombol **Reset ke default**. Kontrol bawaan EmulatorJS dikosongkan
+(`EJS_defaultControls` kosong) supaya input keyboard/kontroler dari aplikasi tidak dikirim ganda.
 
 ### Keyboard (desktop)
 
@@ -134,6 +191,9 @@ npx playwright install chromium   # sekali saja
 npm run test:e2e    # uji halaman dengan Chromium headless
 ```
 
+`npm test` (27 uji) juga mencakup parser/penerap PPF, klasifikasi mod, penerapan mod ke file game, preset
+performa, mapping keyboard/kontroler, serta proxy GameBanana (normalisasi, cache, fallback 502).
+
 `test:e2e` memakai Chromium headless. Di Linux, Chromium butuh pustaka sistem standar (misalnya `libglib2.0`,
 `libnss3`, `libgbm1`, dan font); pasang lewat `npx playwright install-deps chromium` atau pakai mesin yang sudah
 memilikinya.
@@ -180,5 +240,10 @@ src/zip.js              pembuat ZIP "store" di browser
 scripts/build.mjs       build statis ke dist/ + pemeriksaan keamanan
 scripts/serve.mjs       server statis untuk mencoba lokal
 vercel.json             setelan static site Vercel (build command + output directory)
+api/gamebanana.js       fungsi serverless Vercel: proxy API GameBanana + cache
+src/ppf.js              parser dan penerap patch PPF (1.0/2.0/3.0)
+src/mods.js             klasifikasi mod, penerapan PPF ke file game
+src/mapping.js          mapping keyboard + Gamepad API (simpan di localStorage)
+src/performance.js      preset grafis Lancar/Hemat dan Normal/HD
 tests/                  uji unit dan uji Playwright
 ```
