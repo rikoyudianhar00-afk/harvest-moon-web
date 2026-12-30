@@ -612,18 +612,22 @@ kbd {
   top: calc(6px + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 9;
+  z-index: 30;
   display: flex;
   align-items: center;
   gap: 5px;
   max-width: calc(100% - 12px);
   padding: 4px;
   border-radius: 14px;
-  background: rgba(8, 15, 10, 0.58);
+  background: rgba(8, 15, 10, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.btn__icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  display: block;
 }
 
 .gbtn {
@@ -964,5 +968,490 @@ kbd {
   }
   .topbar {
     padding-bottom: 6px;
+  }
+}
+
+/* ---------- Menu ☰ di layar game ---------- */
+
+.menu-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+}
+
+.menu-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.62);
+}
+
+.menu-panels {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(58px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.menu-panel {
+  pointer-events: auto;
+  width: min(100%, 420px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #0e1711;
+  border: 1px solid #2d4433;
+  border-radius: 16px;
+  color: var(--text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.menu-panel--wide {
+  width: min(100%, 560px);
+}
+
+.menu-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 8px 14px;
+  border-bottom: 1px solid #223327;
+  flex: 0 0 auto;
+}
+
+.menu-head h2 {
+  flex: 1 1 auto;
+  font-size: 1.02rem;
+  margin: 0;
+}
+
+.menu-close,
+.menu-icon-btn {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid #2d4433;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.menu-close:focus-visible,
+.menu-icon-btn:focus-visible,
+.menu-item:focus-visible,
+.seg-btn:focus-visible,
+.map-btn:focus-visible {
+  outline: 2px solid rgba(126, 200, 80, 0.8);
+  outline-offset: 1px;
+}
+
+.menu-close svg,
+.menu-icon-btn svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.menu-pause-note {
+  margin: 0;
+  padding: 7px 14px;
+  font-size: 0.76rem;
+  color: #bfe6a8;
+  background: rgba(126, 200, 80, 0.09);
+  border-bottom: 1px solid #223327;
+  flex: 0 0 auto;
+}
+
+.menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.menu-block {
+  padding: 8px 10px 10px;
+  border: 1px solid #223327;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.menu-block__title {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+
+.menu-presets {
+  display: flex;
+  gap: 6px;
+}
+
+.seg-btn {
+  appearance: none;
+  flex: 1 1 0;
+  min-height: 38px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid #2d4433;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.seg-btn[aria-checked="true"] {
+  background: rgba(126, 200, 80, 0.24);
+  border-color: rgba(126, 200, 80, 0.85);
+  color: #e9ffd9;
+}
+
+.menu-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid #223327;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.menu-item:active {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.menu-item__icon {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  color: #9fd47d;
+}
+
+.menu-item__sub {
+  margin-left: auto;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: right;
+}
+
+.menu-item--danger {
+  border-color: rgba(255, 123, 114, 0.35);
+  color: #ffc0ba;
+}
+
+.menu-item--danger .menu-item__icon {
+  color: #ff9c94;
+}
+
+.menu-scroll {
+  padding: 10px 12px 14px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu-subtitle {
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--green);
+  margin: 6px 0 0;
+}
+
+.menu-hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.menu-actions .btn {
+  flex: 0 1 auto;
+  text-decoration: none;
+}
+
+/* ---------- Daftar mod ---------- */
+
+.mod-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mod-empty {
+  color: var(--muted);
+  font-size: 0.82rem;
+  padding: 8px 2px;
+}
+
+.mod-card {
+  border: 1px solid #24372a;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mod-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mod-card__name {
+  font-weight: 700;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.mod-card__meta {
+  font-size: 0.74rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.mod-card__desc {
+  font-size: 0.79rem;
+  color: #c6d7c8;
+  overflow-wrap: anywhere;
+}
+
+.mod-card__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.mod-card__links .btn {
+  text-decoration: none;
+  min-height: 34px;
+}
+
+.mod-badge {
+  display: inline-block;
+  flex: 0 0 auto;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #2d4433;
+  color: var(--muted);
+}
+
+.mod-badge--ok {
+  color: #b7e89b;
+  border-color: rgba(126, 200, 80, 0.5);
+  background: rgba(126, 200, 80, 0.12);
+}
+
+.mod-badge--bad {
+  color: #ffc0ba;
+  border-color: rgba(255, 123, 114, 0.45);
+  background: rgba(255, 123, 114, 0.08);
+}
+
+.mod-card__reason {
+  font-size: 0.76rem;
+  color: #ffd9a0;
+  overflow-wrap: anywhere;
+}
+
+.mod-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.mod-card__actions .btn {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 0.76rem;
+}
+
+.mod-toggle[aria-pressed="true"] {
+  background: rgba(126, 200, 80, 0.22);
+  border-color: rgba(126, 200, 80, 0.75);
+  color: #e6ffd6;
+}
+
+/* ---------- Mapping tombol ---------- */
+
+.mapping-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pad-status {
+  font-size: 0.8rem;
+  color: #d6e3d8;
+  overflow-wrap: anywhere;
+}
+
+.mapping-head,
+.mapping-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+
+.mapping-head {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  padding: 0 2px;
+}
+
+.mapping-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mapping-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.mapping-label svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: #9fd47d;
+}
+
+.mapping-label .map-text {
+  display: inline-block;
+  min-width: 20px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #9fd47d;
+}
+
+.map-btn {
+  appearance: none;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 6px;
+  border-radius: 9px;
+  border: 1px solid #2d4433;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-btn.is-capturing {
+  border-color: rgba(126, 200, 80, 0.9);
+  background: rgba(126, 200, 80, 0.18);
+  color: #e9ffd9;
+}
+
+/* ---------- Mode hemat: kurangi beban CSS di layar game ---------- */
+
+html[data-perf="low"] .game-shell *,
+html[data-perf="low"] .gamebar * {
+  transition: none !important;
+  animation: none !important;
+}
+
+html[data-perf="low"] .gamebar,
+html[data-perf="low"] .tc-btn,
+html[data-perf="low"] .gbtn,
+html[data-perf="low"] .menu-panel,
+html[data-perf="low"] .menu-close,
+html[data-perf="low"] .menu-icon-btn {
+  box-shadow: none !important;
+}
+
+html[data-perf="low"] .tc-btn {
+  opacity: 0.94;
+}
+
+/* ---------- Menu di layar pendek / sempit ---------- */
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .menu-panels {
+    padding: calc(46px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom));
+  }
+  .menu-panel {
+    width: min(100%, 560px);
+  }
+  .mapping-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 0.9fr);
+  }
+}
+
+@media (max-width: 360px) {
+  .menu-panels {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .menu-item {
+    font-size: 0.84rem;
+  }
+  .seg-btn {
+    font-size: 0.74rem;
+  }
+  .map-btn {
+    font-size: 0.72rem;
   }
 }
