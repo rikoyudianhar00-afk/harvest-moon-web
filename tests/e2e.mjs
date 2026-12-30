@@ -95,6 +95,40 @@ async function readIdbCueText(page) {
   });
 }
 
+// Baca semua mod dari IndexedDB.
+async function readIdbMods(page) {
+  return page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open("harvest-moon-web");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const mods = await new Promise((resolve, reject) => {
+      const tx = db.transaction("mods", "readonly");
+      const req = tx.objectStore("mods").getAll();
+      tx.oncomplete = () => resolve(req.result || []);
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    return mods.map((m) => ({ id: m.id, fileName: m.fileName, enabled: m.enabled, compatible: m.compatible, kind: m.kind }));
+  });
+}
+
+// Buat patch PPF1 valid di memori untuk pengujian unggah mod.
+function makePpf1Buffer(records) {
+  const header = Buffer.alloc(56, 0x20);
+  header.write("PPF10", 0, "ascii");
+  header.write("Patch uji e2e", 6, "ascii");
+  const parts = [header];
+  for (const rec of records) {
+    const head = Buffer.alloc(5);
+    head.writeUInt32LE(rec.offset, 0);
+    head[4] = rec.data.length;
+    parts.push(head, Buffer.from(rec.data));
+  }
+  return Buffer.concat(parts);
+}
+
 // Periksa tombol kontrol sentuh: semua di dalam layar dan tidak saling tumpang tindih.
 async function touchLayout(page) {
   return page.evaluate(() => {
@@ -136,6 +170,8 @@ const loaderText = await loaderRes.text();
 check("CDN loader.js EmulatorJS dapat diakses", loaderRes.ok && loaderText.includes("emulator.min.js"));
 const coreRes = await fetch("https://cdn.emulatorjs.org/stable/data/cores/mednafen_psx_hw-wasm.data", { method: "HEAD" });
 check("CDN core PS1 mednafen_psx_hw tersedia", coreRes.ok, String(coreRes.status));
+const lightCoreRes = await fetch("https://cdn.emulatorjs.org/stable/data/cores/pcsx_rearmed-wasm.data", { method: "HEAD" });
+check("CDN core PS1 ringan pcsx_rearmed tersedia", lightCoreRes.ok, String(lightCoreRes.status));
 
 const browser = await chromium.launch({ args: ["--no-sandbox"] });
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -231,7 +267,12 @@ await page.route("https://cdn.emulatorjs.org/**", async (route) => {
           buttons: window.EJS_Buttons,
           keyboardButtons: Object.keys((window.EJS_defaultControls || {})[0] || {}).length
         };
-        window.EJS_emulator = { gameManager: { simulateInput: function (p, b, v) { window.__inputs.push([p, b, v]); } } };
+        window.__ejsStub.paused = false;
+        window.EJS_emulator = {
+          gameManager: { simulateInput: function (p, b, v) { window.__inputs.push([p, b, v]); } },
+          pause: function () { window.__ejsStub.paused = true; },
+          play: function () { window.__ejsStub.paused = false; }
+        };
         fetch(window.EJS_gameUrl).then(r => r.arrayBuffer()).then((buf) => {
           window.__ejsStub.zipBytes = buf.byteLength;
           window.__ejsStub.signature = Array.from(new Uint8Array(buf.slice(0, 4)));
@@ -260,18 +301,18 @@ check("game name dan game ID diisi", stub.gameName === "Harvest Moon: Back to Na
 check("tombol fullscreen bawaan EmulatorJS dimatikan", stub.buttons?.fullscreen === false, JSON.stringify(stub.buttons));
 check("arsip yang dibuat adalah ZIP valid", stub.signature.join(",") === "80,75,3,4", stub.signature.join(","));
 check("ZIP berisi cue, 2 bin, dan BIOS", stub.entries.length === 4, JSON.stringify(stub.entries));
-check("kontrol keyboard diisi", stub.keyboardButtons >= 12, String(stub.keyboardButtons));
+check("kontrol bawaan EmulatorJS dikosongkan (mapping ditangani aplikasi)", stub.keyboardButtons === 0, String(stub.keyboardButtons));
+check("shader dimatikan di preset default", stub.defaultOptions?.shader === "disabled", JSON.stringify(stub.defaultOptions));
 check("file game tidak diunggah ke server lain", [...requestedOrigins].every((origin) => origin === new URL(BASE).origin || origin === "https://cdn.emulatorjs.org"), [...requestedOrigins].join(","));
 
 // 8) Kontrol sentuh: default sembunyi di desktop, bisa ditampilkan, ikon & input benar.
 check("loading tertutup dan game dianggap berjalan", (await page.locator("#gameLoading").isHidden()) && (await page.evaluate(() => document.getElementById("gameShell").classList.contains("is-running"))));
 check("bar tombol game terlihat", await page.locator("#gameBar").isVisible());
 check("kontrol sentuh default sembunyi di desktop", await page.locator("#touchControls").isHidden());
-check("label tombol kontrol benar saat sembunyi", (await page.locator("#touchToggleLabel").innerText()) === "Kontrol: Sembunyi");
+check("aria-pressed tombol kontrol = false saat sembunyi", (await page.locator("#touchToggle").getAttribute("aria-pressed")) === "false");
 
 await page.locator("#touchToggle").click();
 check("tombol Kontrol menampilkan kontrol sentuh", await page.locator("#touchControls").isVisible());
-check("label tombol kontrol berubah saat tampil", (await page.locator("#touchToggleLabel").innerText()) === "Kontrol: Tampil");
 check("aria-pressed tombol kontrol = true", (await page.locator("#touchToggle").getAttribute("aria-pressed")) === "true");
 
 const controls = await page.evaluate(() => {
@@ -359,12 +400,213 @@ if (fsEntered) {
 await page.locator("#touchToggle").click();
 check("tombol Kontrol menyembunyikan kontrol sentuh", await page.locator("#touchControls").isHidden());
 check("pilihan kontrol sentuh tersimpan di localStorage", (await page.evaluate(() => localStorage.getItem("hmbtn-touch"))) === "off");
-check("label kembali menjadi Kontrol: Sembunyi", (await page.locator("#touchToggleLabel").innerText()) === "Kontrol: Sembunyi");
+check("aria-pressed tombol kontrol kembali false", (await page.locator("#touchToggle").getAttribute("aria-pressed")) === "false");
 
+/* ---------- 12) Menu ☰: pause, tetap terbuka, tutup lewat luar/tombol ---------- */
+
+await page.locator("#menuBtn").click();
+await page.waitForSelector("#menuOverlay", { state: "visible" });
+check("tombol ☰ membuka panel menu", await page.locator("#mainMenuPanel").isVisible());
+check("game dijeda saat panel menu terbuka", await page.evaluate(() => window.__ejsStub.paused === true));
+check("bar kontrol tetap terlihat saat panel menu terbuka", await page.locator("#gameBar").isVisible());
+check("aria-expanded tombol menu true", (await page.locator("#menuBtn").getAttribute("aria-expanded")) === "true");
+const menuItems = await page.evaluate(() =>
+  ["menuExitBtn", "menuModsBtn", "menuMappingBtn", "menuTouchBtn", "menuFsBtn", "presetLow", "presetHigh"].map((id) => !!document.getElementById(id)),
+);
+check("panel menu memuat Keluar, Mod Manager, Mapping, Kontrol, Layar penuh, preset grafis", menuItems.every(Boolean), JSON.stringify(menuItems));
+await sleep(1200);
+check("panel menu tidak hilang sendiri dan game tetap dijeda", (await page.locator("#mainMenuPanel").isVisible()) && (await page.evaluate(() => window.__ejsStub.paused === true)) && (await page.locator("#gameBar").isVisible()));
+await page.locator("#mainMenuTitle").click();
+check("klik di dalam panel tidak menutup menu", await page.locator("#mainMenuPanel").isVisible());
+await page.locator("#menuBackdrop").click({ position: { x: 4, y: 4 } });
+check("klik di luar panel menutup menu", await page.locator("#menuOverlay").isHidden());
+check("game lanjut lagi setelah panel ditutup", await page.evaluate(() => window.__ejsStub.paused === false));
+check("bar tetap terlihat setelah panel ditutup", await page.locator("#gameBar").isVisible());
+await page.locator("#menuBtn").click();
+await page.locator("#mainMenuCloseBtn").click();
+check("tombol tutup menutup panel dan melanjutkan game", (await page.locator("#menuOverlay").isHidden()) && (await page.evaluate(() => window.__ejsStub.paused === false)));
+
+await page.locator("#menuBtn").click();
+const touchStateBefore = await page.locator("#menuTouchState").innerText();
+await page.locator("#menuTouchBtn").click();
+const touchVisibleAfter = await page.locator("#touchControls").isVisible();
+check("menu Kontrol mengubah tampil/sembunyi kontrol sentuh", (touchStateBefore === "Sembunyi" && touchVisibleAfter) || (touchStateBefore === "Tampil" && !touchVisibleAfter));
+check("status kontrol di menu ikut berubah", (await page.locator("#menuTouchState").innerText()) === (touchVisibleAfter ? "Tampil" : "Sembunyi"));
+await page.locator("#menuTouchBtn").click();
+check("menu Kontrol mengembalikan status kontrol", (await page.locator("#menuTouchState").innerText()) === touchStateBefore);
+await page.locator("#mainMenuCloseBtn").click();
+
+/* ---------- 13) Mapping keyboard dan kontroler ---------- */
+
+await page.evaluate(() => {
+  window.__fakePad = {
+    index: 0,
+    id: "Stik Uji (Standard)",
+    connected: true,
+    mapping: "standard",
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+  };
+  navigator.getGamepads = () => [window.__fakePad];
+});
+await page.locator("#menuBtn").click();
+await page.locator("#menuMappingBtn").click();
+check("panel Mapping terbuka", await page.locator("#mappingPanel").isVisible());
+const mapRows = await page.locator("#mappingRows .mapping-row").count();
+check("Mapping menampilkan 14 tombol PS1 dengan 2 tombol ubah", mapRows === 14 && (await page.locator("#mappingRows .map-btn").count()) === 28);
+const crossKeyBtn = page.locator('#mappingRows .mapping-row[data-input="0"] .map-btn[data-kind="keyboard"]');
+const crossPadBtn = page.locator('#mappingRows .mapping-row[data-input="0"] .map-btn[data-kind="gamepad"]');
+check("binding default Cross = Z", (await crossKeyBtn.innerText()).trim() === "Z");
+await page.waitForFunction(() => document.getElementById("padStatus").textContent.includes("Stik Uji"));
+check("nama kontroler terhubung tampil", (await page.locator("#padStatus").innerText()).includes("Stik Uji"));
+await crossKeyBtn.click();
+check("mode tangkap keyboard aktif", (await crossKeyBtn.innerText()).includes("Tekan"));
+await page.keyboard.press("k");
+await page.waitForFunction(() => document.querySelector('#mappingRows .mapping-row[data-input="0"] .map-btn[data-kind="keyboard"]').textContent.trim() === "K");
+check("keyboard Cross dipetakan ke K", (await crossKeyBtn.innerText()).trim() === "K");
+let storedMap = await page.evaluate(() => JSON.parse(localStorage.getItem("hmbtn-mapping")));
+check("mapping keyboard tersimpan di localStorage", storedMap.keyboard["0"] === "k");
+await crossPadBtn.click();
+await page.evaluate(() => { window.__fakePad.buttons[5].pressed = true; window.__fakePad.buttons[5].value = 1; });
+await page.waitForFunction(() => document.querySelector('#mappingRows .mapping-row[data-input="0"] .map-btn[data-kind="gamepad"]').textContent.trim() === "Tombol 6");
+await page.evaluate(() => { window.__fakePad.buttons[5].pressed = false; window.__fakePad.buttons[5].value = 0; });
+check("tombol kontroler terdeteksi saat mapping (Cross = Tombol 6)", (await crossPadBtn.innerText()).trim() === "Tombol 6");
+storedMap = await page.evaluate(() => JSON.parse(localStorage.getItem("hmbtn-mapping")));
+check("mapping kontroler tersimpan di localStorage", Number(storedMap.gamepad["0"]) === 5);
+await page.locator("#mappingReset").click();
+storedMap = await page.evaluate(() => JSON.parse(localStorage.getItem("hmbtn-mapping")));
+check("Reset mengembalikan mapping keyboard dan kontroler ke default", storedMap.keyboard["0"] === "z" && Number(storedMap.gamepad["0"]) === 0 && (await crossKeyBtn.innerText()).trim() === "Z");
+await page.locator("#mappingCloseBtn").click();
+check("menutup panel Mapping melanjutkan game", (await page.locator("#menuOverlay").isHidden()) && (await page.evaluate(() => window.__ejsStub.paused === false)));
+await page.evaluate(() => { window.__inputs.length = 0; });
+await page.keyboard.down("z");
+await page.keyboard.up("z");
+let keyInputs = await page.evaluate(() => window.__inputs.slice());
+check("keyboard default Z mengirim Cross (input 0) ke emulator", keyInputs.length === 2 && keyInputs[0][1] === 0 && keyInputs[0][2] === 1 && keyInputs[1][1] === 0 && keyInputs[1][2] === 0, JSON.stringify(keyInputs));
+await page.evaluate(() => { window.__inputs.length = 0; window.__fakePad.buttons[0].pressed = true; window.__fakePad.buttons[0].value = 1; });
+await page.waitForFunction(() => window.__inputs.length >= 1);
+check("polling kontroler mengirim Cross saat tombol ditekan", await page.evaluate(() => window.__inputs.some((r) => r[1] === 0 && r[2] === 1)));
+await page.evaluate(() => { window.__fakePad.buttons[0].pressed = false; window.__fakePad.buttons[0].value = 0; });
+await page.waitForFunction(() => window.__inputs.length >= 2);
+check("polling kontroler melepas Cross saat tombol dilepas", await page.evaluate(() => window.__inputs.at(-1)[1] === 0 && window.__inputs.at(-1)[2] === 0));
+// Remap keyboard lalu uji langsung di game.
+await page.locator("#menuBtn").click();
+await page.locator("#menuMappingBtn").click();
+await page.locator('#mappingRows .mapping-row[data-input="0"] .map-btn[data-kind="keyboard"]').click();
+await page.keyboard.press("k");
+await page.locator("#mappingCloseBtn").click();
+await page.evaluate(() => { window.__inputs.length = 0; });
+await page.keyboard.down("k");
+await page.keyboard.up("k");
+keyInputs = await page.evaluate(() => window.__inputs.slice());
+check("keyboard hasil remap (K) mengirim Cross", keyInputs.length === 2 && keyInputs[0][1] === 0 && keyInputs[0][2] === 1 && keyInputs[1][2] === 0, JSON.stringify(keyInputs));
+await page.evaluate(() => { window.__inputs.length = 0; });
+await page.keyboard.down("z");
+await page.keyboard.up("z");
+keyInputs = await page.evaluate(() => window.__inputs.slice());
+check("tombol lama (Z) tidak lagi mengirim input setelah remap", keyInputs.length === 0, JSON.stringify(keyInputs));
+await page.locator("#menuBtn").click();
+await page.locator("#menuMappingBtn").click();
+await page.locator("#mappingReset").click();
+await page.locator("#mappingCloseBtn").click();
+
+/* ---------- 14) Mod Manager: GameBanana + mod perangkat ---------- */
+
+const GB_SEARCH_URL = "https://gamebanana.com/search?_sSearchString=Harvest%20Moon%20Back%20to%20Nature&_sModelName=Mod";
+const GB_RESPONSE = {
+  ok: true,
+  source: "GameBanana apiv11",
+  dedicatedGamePage: false,
+  note: "Catatan uji GameBanana.",
+  mods: [
+    {
+      id: 760608,
+      name: "Faithful 4K Texture Pack",
+      author: "Berny23",
+      category: "Textures",
+      game: "Harvest Moon: Animal Parade",
+      description: "Texture pack uji dari GameBanana.",
+      profileUrl: "https://gamebanana.com/mods/760608",
+      hasFiles: true,
+    },
+  ],
+  searchUrl: GB_SEARCH_URL,
+  fetchedAt: 1,
+};
+let gbMode = "ok";
+await page.route("**/api/gamebanana*", async (route) => {
+  if (gbMode === "ok") {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(GB_RESPONSE) });
+  } else {
+    await route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ ok: false, error: "offline uji", searchUrl: GB_SEARCH_URL }) });
+  }
+});
+await page.locator("#menuBtn").click();
+await page.locator("#menuModsBtn").click();
+await page.waitForSelector("#gbList .mod-card");
+const gbCard = page.locator("#gbList .mod-card").first();
+const gbText = await gbCard.innerText();
+check("daftar GameBanana tampil dengan nama, author, kategori, deskripsi", gbText.includes("Faithful 4K Texture Pack") && gbText.includes("Berny23") && gbText.includes("Textures") && gbText.includes("Texture pack uji dari GameBanana."), gbText);
+const gbLink = gbCard.locator("a");
+check("tombol buka halaman GameBanana mengarah ke halaman resmi", (await gbLink.getAttribute("href")) === "https://gamebanana.com/mods/760608" && (await gbLink.getAttribute("target")) === "_blank" && (await gbLink.getAttribute("rel")).includes("noopener"));
+check("catatan GameBanana tampil", (await page.locator("#gbNote").innerText()).includes("Catatan uji"));
+gbMode = "error";
+await page.locator("#gbRefreshBtn").click();
+await page.waitForFunction(() => document.getElementById("gbList").textContent.includes("Gagal memuat data GameBanana"));
+const fallbackText = await page.locator("#gbList").innerText();
+const fallbackHref = await page.locator("#gbSearchLink").getAttribute("href");
+check("fallback GameBanana menampilkan pesan gagal dan link pencarian", fallbackText.includes("Cari di GameBanana") && fallbackHref.includes("gamebanana.com/search"), JSON.stringify({ fallbackText, fallbackHref }));
+gbMode = "ok";
+await page.setInputFiles("#modInput", [{ name: "installer-pc.exe", mimeType: "application/octet-stream", buffer: Buffer.alloc(32, 1) }]);
+await page.locator("#localModList .mod-card").first().waitFor();
+const modStatusText = await page.locator("#modStatus").innerText();
+check("mod PC .exe ditolak dengan pesan tidak kompatibel dengan versi PS1/browser", /tidak kompatibel dengan versi PS1\/browser/i.test(modStatusText), modStatusText);
+const exeCard = page.locator("#localModList .mod-card", { hasText: "installer-pc.exe" });
+check("mod tidak kompatibel ditandai dan tombol aktifnya mati", (await exeCard.innerText()).includes("Tidak kompatibel") && (await exeCard.locator("button", { hasText: "Tidak didukung" }).isDisabled()));
+const ppfBuffer = makePpf1Buffer([{ offset: 16, data: Buffer.from("abc") }]);
+await page.setInputFiles("#modInput", [{ name: "terjemahan-uji.ppf", mimeType: "application/octet-stream", buffer: ppfBuffer }]);
+await page.waitForFunction(() => document.querySelectorAll("#localModList .mod-card").length === 2);
+const ppfCard = page.locator("#localModList .mod-card", { hasText: "terjemahan-uji.ppf" });
+const ppfCardText = await ppfCard.innerText();
+check("mod PPF ditandai didukung dan aktif", /didukung/i.test(ppfCardText) && (await ppfCard.locator('button[data-action="toggle"]').getAttribute("aria-pressed")) === "true", ppfCardText);
+let idbMods = await readIdbMods(page);
+check("mod perangkat tersimpan di IndexedDB", idbMods.length === 2 && idbMods.some((m) => m.fileName === "terjemahan-uji.ppf" && m.enabled && m.compatible) && idbMods.some((m) => m.fileName === "installer-pc.exe" && !m.compatible && !m.enabled), JSON.stringify(idbMods));
+await ppfCard.locator('button[data-action="toggle"]').click();
+await page.waitForFunction(() => [...document.querySelectorAll("#localModList .mod-card")].some((c) => c.textContent.includes("terjemahan-uji.ppf") && c.querySelector('button[data-action="toggle"]')?.getAttribute("aria-pressed") === "false"));
+check("mod PPF bisa dinonaktifkan", (await ppfCard.locator('button[data-action="toggle"]').getAttribute("aria-pressed")) === "false");
+await ppfCard.locator('button[data-action="toggle"]').click();
+await page.waitForFunction(() => [...document.querySelectorAll("#localModList .mod-card")].some((c) => c.textContent.includes("terjemahan-uji.ppf") && c.querySelector('button[data-action="toggle"]')?.getAttribute("aria-pressed") === "true"));
+check("mod PPF bisa diaktifkan lagi", (await ppfCard.locator('button[data-action="toggle"]').getAttribute("aria-pressed")) === "true");
+await exeCard.locator('button[data-action="delete"]').click();
+await page.waitForFunction(() => document.querySelectorAll("#localModList .mod-card").length === 1);
+idbMods = await readIdbMods(page);
+check("mod bisa dihapus dari daftar dan IndexedDB", idbMods.length === 1 && idbMods[0].fileName === "terjemahan-uji.ppf", JSON.stringify(idbMods));
+
+/* ---------- 15) Preset grafis: ganti ke hemat → reload otomatis → core ringan + mod PPF diterapkan ---------- */
+
+await page.locator("#modsBackBtn").click();
+check("preset default desktop Normal/HD ditandai", (await page.locator("#presetHigh").getAttribute("aria-checked")) === "true");
+await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.locator("#presetLow").click()]);
+await page.waitForFunction(() => window.__ejsStub?.ready === true, null, { timeout: 20000 });
+const lowStub = await page.evaluate(() => window.__ejsStub);
+check("preset Lancar/Hemat memakai core pcsx_rearmed", lowStub.defaultOptions?.retroarch_core === "pcsx_rearmed", JSON.stringify(lowStub.defaultOptions));
+check("preset hemat mematikan shader dan memakai frameskip otomatis", lowStub.defaultOptions?.shader === "disabled" && lowStub.defaultOptions?.pcsx_rearmed_frameskip_type === "Auto (Threshold)", JSON.stringify(lowStub.defaultOptions));
+check("pilihan preset tersimpan di localStorage", (await page.evaluate(() => localStorage.getItem("hmbtn-gfx"))) === "low");
+check("atribut mode hemat aktif di html", (await page.evaluate(() => document.documentElement.dataset.perf)) === "low");
+check("game otomatis jalan lagi setelah ganti preset", (await page.locator("#gameView").isVisible()) && (await page.evaluate(() => document.getElementById("gameShell").classList.contains("is-running"))) && (await page.locator("#setupView").isHidden()));
+await page.locator("#menuBtn").click();
+await page.locator("#menuModsBtn").click();
+await page.waitForFunction(() => document.getElementById("modReport").textContent.includes("Diterapkan saat boot"));
+const reportText = await page.locator("#modReport").innerText();
+check("mod PPF aktif diterapkan ke file game saat boot", reportText.includes("terjemahan-uji.ppf") && reportText.includes("1 perubahan"), reportText);
+await page.locator("#modsBackBtn").click();
+page.once("dialog", (dialog) => dialog.accept());
+await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.locator("#menuExitBtn").click()]);
+await page.locator("#savedCard").waitFor({ state: "visible", timeout: 10000 });
+check("Keluar dari menu kembali ke halaman utama", (await page.locator("#setupView").isVisible()) && (await page.locator("#gameView").isHidden()));
 await page.unroute("https://cdn.emulatorjs.org/**");
-await page.reload({ waitUntil: "networkidle" });
 
-// 12) Halaman pemilih di HP tetap rapi dan kontrol sentuh tidak muncul.
+// 16) Halaman pemilih di HP tetap rapi dan kontrol sentuh tidak muncul.
 await page.setViewportSize({ width: 390, height: 844 });
 check("halaman pemilih HP portrait: tombol Main terlihat dan tidak overflow", (await page.locator("#playBtn").isVisible()) && (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)));
 check("kontrol sentuh tetap tersembunyi di halaman pemilih", await page.locator("#touchControls").isHidden());
