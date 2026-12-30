@@ -16,7 +16,7 @@
     />
   </head>
   <body>
-    <!-- ===== Ikon SVG inline (dipakai tombol kontrol sentuh & tombol layar game) ===== -->
+    <!-- ===== Ikon SVG inline (dipakai tombol kontrol sentuh, bar game, dan menu) ===== -->
     <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
       <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 4.5 19.5 13H15v6.5H9V13H4.5Z" fill="currentColor" /></symbol>
       <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 19.5 4.5 11H9V4.5h6V11h4.5Z" fill="currentColor" /></symbol>
@@ -32,6 +32,15 @@
       <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M9 4.5V9H4.5M15 4.5V9h4.5M9 19.5V15H4.5M15 19.5V15h4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-gamepad" viewBox="0 0 24 24"><rect x="2.6" y="7" width="18.8" height="10" rx="5" fill="none" stroke="currentColor" stroke-width="1.9" /><path d="M7 10.2v3.6M5.2 12h3.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" /><circle cx="15.4" cy="11" r="1.1" fill="currentColor" /><circle cx="17.8" cy="13.4" r="1.1" fill="currentColor" /></symbol>
       <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10.5 5.2H6.2A1.7 1.7 0 0 0 4.5 6.9v10.2a1.7 1.7 0 0 0 1.7 1.7h4.3M14.8 8.2 18.6 12l-3.8 3.8M18.6 12H9.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4.5 7h15M4.5 12h15M4.5 17h15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-mod" viewBox="0 0 24 24"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" /><path d="M4 8l8 4.5L20 8M12 12.5v8" fill="none" stroke="currentColor" stroke-width="1.6" /></symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.8" y="6.2" width="18.4" height="11.6" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M6.5 10h1M10 10h1M13.5 10h1M17 10h1M8 14h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h4M12 12h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="8" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="8" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.8" /></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5M19 4.5V8h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9.5 7V4.8h5V7M7 7l.8 12h8.4L17 7M10 10.5v5M14 10.5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-8 8M10 6H6.5A1.5 1.5 0 0 0 5 7.5v10A1.5 1.5 0 0 0 6.5 19h10a1.5 1.5 0 0 0 1.5-1.5V14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></symbol>
     </svg>
 
     <div id="app">
@@ -144,6 +153,10 @@
                   <li><kbd>Q</kbd> <span>L1</span> · <kbd>E</kbd> <span>R1</span> · <kbd>1</kbd> <span>L2</span> · <kbd>3</kbd> <span>R2</span></li>
                   <li><kbd>Enter</kbd> <span>Start</span> · <kbd>V</kbd> <span>Select</span></li>
                 </ul>
+                <p class="info__text">
+                  Semua tombol bisa dipetakan ulang lewat <strong>☰ Menu → Mapping</strong> saat game berjalan.
+                  Kontroler (gamepad) juga didukung.
+                </p>
               </div>
               <div>
                 <h3>HP / tablet</h3>
@@ -153,9 +166,9 @@
                   menampilkan atau menyembunyikan kontrol sentuh.
                 </p>
                 <p class="info__text">
-                  Tombol <strong>Layar penuh</strong> masuk ke mode fullscreen dan layar game mengisi seluruh layar.
-                  Miringkan HP ke landscape untuk ruang bermain yang lebih lega. Tombol <strong>Keluar penuh</strong>
-                  tersedia saat fullscreen.
+                  Tombol <strong>☰ Menu</strong> membuka panel menu dan menjeda game. Di dalamnya ada preset grafis
+                  <strong>Lancar / Hemat</strong> (default di HP) atau <strong>Normal / HD</strong>, Mod Manager, Mapping,
+                  kontrol sentuh, layar penuh, dan tombol keluar.
                 </p>
                 <p class="info__text">
                   Save state dan save game disimpan di penyimpanan browser perangkat ini. Jangan hapus data situs kalau
@@ -235,6 +248,126 @@
               <p id="gameLoadingText">Menyiapkan game…</p>
             </div>
 
+            <!-- Panel menu ☰ (game dijeda selama panel terbuka) -->
+            <div class="menu-overlay" id="menuOverlay" hidden>
+              <div class="menu-backdrop" id="menuBackdrop"></div>
+              <div class="menu-panels">
+                <section class="menu-panel" id="mainMenuPanel" role="dialog" aria-modal="true" aria-labelledby="mainMenuTitle">
+                  <header class="menu-head">
+                    <h2 id="mainMenuTitle">Menu</h2>
+                    <button type="button" class="menu-close" id="mainMenuCloseBtn" aria-label="Tutup menu">
+                      <svg aria-hidden="true"><use href="#i-close"></use></svg>
+                    </button>
+                  </header>
+                  <p class="menu-pause-note" id="menuPauseNote">Game dijeda selama menu terbuka.</p>
+                  <div class="menu-list">
+                    <div class="menu-block">
+                      <span class="menu-block__title">Preset grafis</span>
+                      <div class="menu-presets" role="radiogroup" aria-label="Preset grafis">
+                        <button type="button" class="seg-btn" id="presetLow" data-preset="low" role="radio" aria-checked="false">Lancar / Hemat</button>
+                        <button type="button" class="seg-btn" id="presetHigh" data-preset="high" role="radio" aria-checked="false">Normal / HD</button>
+                      </div>
+                      <p class="menu-hint" id="presetHint"></p>
+                    </div>
+                    <button type="button" class="menu-item" id="menuModsBtn">
+                      <svg class="menu-item__icon" aria-hidden="true"><use href="#i-mod"></use></svg>
+                      <span>Mod Manager</span>
+                      <span class="menu-item__sub">GameBanana &amp; mod perangkat</span>
+                    </button>
+                    <button type="button" class="menu-item" id="menuMappingBtn">
+                      <svg class="menu-item__icon" aria-hidden="true"><use href="#i-keyboard"></use></svg>
+                      <span>Mapping</span>
+                      <span class="menu-item__sub">Keyboard &amp; kontroler</span>
+                    </button>
+                    <button type="button" class="menu-item" id="menuTouchBtn" aria-pressed="false">
+                      <svg class="menu-item__icon" aria-hidden="true"><use href="#i-gamepad"></use></svg>
+                      <span>Kontrol sentuh</span>
+                      <span class="menu-item__sub" id="menuTouchState">Sembunyi</span>
+                    </button>
+                    <button type="button" class="menu-item" id="menuFsBtn">
+                      <svg class="menu-item__icon" aria-hidden="true"><use id="menuFsIcon" href="#i-expand"></use></svg>
+                      <span id="menuFsLabel">Layar penuh</span>
+                    </button>
+                    <button type="button" class="menu-item menu-item--danger" id="menuExitBtn">
+                      <svg class="menu-item__icon" aria-hidden="true"><use href="#i-exit"></use></svg>
+                      <span>Keluar ke halaman utama</span>
+                    </button>
+                  </div>
+                </section>
+
+                <section class="menu-panel menu-panel--wide" id="modsPanel" hidden role="dialog" aria-modal="true" aria-labelledby="modsTitle">
+                  <header class="menu-head">
+                    <button type="button" class="menu-icon-btn" id="modsBackBtn" aria-label="Kembali ke menu">
+                      <svg aria-hidden="true"><use href="#i-back"></use></svg>
+                    </button>
+                    <h2 id="modsTitle">Mod Manager</h2>
+                    <button type="button" class="menu-close" id="modsCloseBtn" aria-label="Tutup menu">
+                      <svg aria-hidden="true"><use href="#i-close"></use></svg>
+                    </button>
+                  </header>
+                  <div class="menu-scroll">
+                    <p class="menu-hint">
+                      <strong>Mod yang didukung:</strong> patch PPF (<code>.ppf</code>) untuk disc PS1 — diterapkan ke track
+                      data <code>.bin</code> saat game dimulai. File <code>.bin</code>/<code>.cue</code> hasil modifikasi
+                      dipilih lewat tombol <strong>Ganti file</strong> di halaman utama. <em>Texture pack</em> tidak didukung
+                      core PS1 yang tersedia di EmulatorJS, dan mod PC (<code>.exe</code>, <code>.dll</code>,
+                      <code>.pak</code>, dan aset game PC) <strong>tidak kompatibel dengan versi PS1/browser</strong>.
+                    </p>
+                    <h3 class="menu-subtitle">Mod dari GameBanana</h3>
+                    <p class="menu-hint" id="gbNote"></p>
+                    <div class="menu-actions">
+                      <button type="button" class="btn btn--small btn--ghost" id="gbRefreshBtn">
+                        <svg class="btn__icon" aria-hidden="true"><use href="#i-refresh"></use></svg> Muat ulang
+                      </button>
+                      <a class="btn btn--small btn--ghost" id="gbSearchLink" href="https://gamebanana.com/search?_sSearchString=Harvest%20Moon%20Back%20to%20Nature&_sModelName=Mod" target="_blank" rel="noopener noreferrer">
+                        <svg class="btn__icon" aria-hidden="true"><use href="#i-external"></use></svg> Cari di GameBanana
+                      </a>
+                    </div>
+                    <div class="mod-list" id="gbList" aria-live="polite"></div>
+
+                    <h3 class="menu-subtitle">Mod dari perangkat</h3>
+                    <div class="menu-actions">
+                      <button type="button" class="btn btn--small btn--primary" id="modAddBtn">
+                        <svg class="btn__icon" aria-hidden="true"><use href="#i-mod"></use></svg> Tambah file mod
+                      </button>
+                      <input id="modInput" class="visually-hidden" type="file" multiple tabindex="-1" />
+                    </div>
+                    <div class="status" id="modStatus" role="status" aria-live="polite"></div>
+                    <div class="mod-list" id="localModList"></div>
+                    <p class="menu-hint" id="modReport" aria-live="polite"></p>
+                  </div>
+                </section>
+
+                <section class="menu-panel menu-panel--wide" id="mappingPanel" hidden role="dialog" aria-modal="true" aria-labelledby="mappingTitle">
+                  <header class="menu-head">
+                    <button type="button" class="menu-icon-btn" id="mappingBackBtn" aria-label="Kembali ke menu">
+                      <svg aria-hidden="true"><use href="#i-back"></use></svg>
+                    </button>
+                    <h2 id="mappingTitle">Mapping Tombol</h2>
+                    <button type="button" class="menu-close" id="mappingCloseBtn" aria-label="Tutup menu">
+                      <svg aria-hidden="true"><use href="#i-close"></use></svg>
+                    </button>
+                  </header>
+                  <div class="menu-scroll">
+                    <p class="menu-hint">
+                      Klik tombol Keyboard atau Kontroler pada baris tombol PS1, lalu tekan tombol baru di perangkatmu.
+                      Untuk kontroler, tombol yang ditekan saat proses mapping langsung terdeteksi. Tekan <kbd>Esc</kbd>
+                      untuk membatalkan. Mapping disimpan otomatis di browser ini.
+                    </p>
+                    <div class="mapping-top">
+                      <div class="pad-status" id="padStatus" aria-live="polite">Kontroler: tidak terdeteksi</div>
+                      <button type="button" class="btn btn--small btn--ghost" id="mappingReset">Reset ke default</button>
+                    </div>
+                    <div class="mapping-head" aria-hidden="true">
+                      <span>Tombol PS1</span><span>Keyboard</span><span>Kontroler</span>
+                    </div>
+                    <div class="mapping-rows" id="mappingRows"></div>
+                    <p class="menu-hint" id="mappingMsg" role="status" aria-live="polite"></p>
+                  </div>
+                </section>
+              </div>
+            </div>
+
             <div class="gamebar" id="gameBar" hidden>
               <button type="button" class="gbtn" id="exitBtn" aria-label="Keluar ke menu">
                 <svg class="gbtn__icon" aria-hidden="true"><use href="#i-exit"></use></svg>
@@ -242,11 +375,15 @@
               </button>
               <button type="button" class="gbtn" id="touchToggle" aria-pressed="false" aria-label="Tampilkan atau sembunyikan kontrol sentuh">
                 <svg class="gbtn__icon" aria-hidden="true"><use href="#i-gamepad"></use></svg>
-                <span id="touchToggleLabel">Kontrol: Sembunyi</span>
+                <span>Kontrol</span>
               </button>
               <button type="button" class="gbtn gbtn--primary" id="fsBtn" aria-pressed="false" aria-label="Masuk layar penuh">
                 <svg class="gbtn__icon" aria-hidden="true"><use id="fsIcon" href="#i-expand"></use></svg>
                 <span id="fsLabel">Layar penuh</span>
+              </button>
+              <button type="button" class="gbtn" id="menuBtn" aria-label="Buka menu game" aria-expanded="false" aria-controls="menuOverlay">
+                <svg class="gbtn__icon" aria-hidden="true"><use href="#i-menu"></use></svg>
+                <span>Menu</span>
               </button>
             </div>
           </div>
