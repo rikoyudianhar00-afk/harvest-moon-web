@@ -2,10 +2,15 @@ import * as db from "./db.js";
 import { normalizeCue, matchCue, decodeCue, countTracks, biosFileName, fileKey, baseName } from "./cue.js";
 import { createZip } from "./zip.js";
 import { createTouchControls } from "./touch-controls.js";
+import { createInputMapping, PS_BUTTONS, keyLabel, padButtonLabel } from "./mapping.js";
+import { applyModsToGame, makeModRecord } from "./mods.js";
+import { PRESETS, loadPreset, savePreset, getPreset, buildDefaultOptions } from "./performance.js";
 
 const EJS_CDN = "https://cdn.emulatorjs.org/stable/data/";
 const GAME_TITLE = "Harvest Moon: Back to Nature";
 const GAME_ID = 1717;
+const AUTOSTART_KEY = "hmbtn-autostart";
+const DEFAULT_GB_SEARCH = "https://gamebanana.com/search?_sSearchString=Harvest%20Moon%20Back%20to%20Nature&_sModelName=Mod";
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -37,19 +42,50 @@ const el = {
   gameBar: $("gameBar"),
   touchControls: $("touchControls"),
   touchToggle: $("touchToggle"),
-  touchToggleLabel: $("touchToggleLabel"),
   fsBtn: $("fsBtn"),
   fsLabel: $("fsLabel"),
   fsIcon: $("fsIcon"),
   exitBtn: $("exitBtn"),
+  menuBtn: $("menuBtn"),
   header: $("topbar"),
+  // Menu ☰
+  menuOverlay: $("menuOverlay"),
+  menuBackdrop: $("menuBackdrop"),
+  mainMenuPanel: $("mainMenuPanel"),
+  modsPanel: $("modsPanel"),
+  mappingPanel: $("mappingPanel"),
+  mainMenuCloseBtn: $("mainMenuCloseBtn"),
+  modsBackBtn: $("modsBackBtn"),
+  modsCloseBtn: $("modsCloseBtn"),
+  mappingBackBtn: $("mappingBackBtn"),
+  mappingCloseBtn: $("mappingCloseBtn"),
+  presetLow: $("presetLow"),
+  presetHigh: $("presetHigh"),
+  presetHint: $("presetHint"),
+  menuModsBtn: $("menuModsBtn"),
+  menuMappingBtn: $("menuMappingBtn"),
+  menuTouchBtn: $("menuTouchBtn"),
+  menuTouchState: $("menuTouchState"),
+  menuFsBtn: $("menuFsBtn"),
+  menuFsLabel: $("menuFsLabel"),
+  menuFsIcon: $("menuFsIcon"),
+  menuExitBtn: $("menuExitBtn"),
+  // Mod manager
+  gbNote: $("gbNote"),
+  gbRefreshBtn: $("gbRefreshBtn"),
+  gbSearchLink: $("gbSearchLink"),
+  gbList: $("gbList"),
+  modAddBtn: $("modAddBtn"),
+  modInput: $("modInput"),
+  modStatus: $("modStatus"),
+  localModList: $("localModList"),
+  modReport: $("modReport"),
+  // Mapping
+  padStatus: $("padStatus"),
+  mappingReset: $("mappingReset"),
+  mappingRows: $("mappingRows"),
+  mappingMsg: $("mappingMsg"),
 };
-
-const touch = createTouchControls({
-  container: el.touchControls,
-  toggleButton: el.touchToggle,
-  toggleLabel: el.touchToggleLabel,
-});
 
 const state = {
   saved: null,
@@ -60,7 +96,30 @@ const state = {
   playing: false,
   busy: false,
   loaderLoaded: false,
+  preset: loadPreset(),
+  menuOpen: false,
+  activePanel: "main",
+  capture: null, // { kind: "keyboard"|"gamepad", input, el }
+  mods: [],
+  modReport: null,
+  gbData: null,
+  gbLoading: false,
+  gbError: "",
 };
+
+let touchReady = false;
+const touch = createTouchControls({
+  container: el.touchControls,
+  toggleButton: el.touchToggle,
+  onChange: () => {
+    if (touchReady) renderMenuState();
+  },
+});
+touchReady = true;
+
+const mapping = createInputMapping({
+  onStateChange: ({ gamepadName }) => updatePadStatus(gamepadName),
+});
 
 /* ---------- Tampilan ---------- */
 
@@ -124,13 +183,18 @@ function render() {
 
 function showGame() {
   state.playing = true;
+  state.menuOpen = false;
   el.setupView.hidden = true;
   el.gameView.hidden = false;
   el.header.hidden = true;
-  el.gameShell.classList.remove("is-running");
+  el.gameShell.classList.remove("is-running", "menu-open");
   el.gameBar.hidden = true;
+  el.menuOverlay.hidden = true;
+  cancelCapture(true);
+  mapping.setEnabled(false);
   touch.releaseAll();
   document.body.classList.add("is-playing");
+  renderMenuState();
   render();
 }
 
@@ -300,15 +364,354 @@ async function handleBiosFile(file) {
   }
 }
 
-/* ---------- Kontrol game ---------- */
+/* ---------- Menu ☰ dan pause ---------- */
 
-const KEYBOARD_CONTROLS = {
-  0: { 0: { value: "z", value2: "BUTTON_2" }, 1: { value: "a", value2: "BUTTON_4" }, 2: { value: "v", value2: "SELECT" }, 3: { value: "enter", value2: "START" },
-    4: { value: "up arrow", value2: "DPAD_UP" }, 5: { value: "down arrow", value2: "DPAD_DOWN" }, 6: { value: "left arrow", value2: "DPAD_LEFT" }, 7: { value: "right arrow", value2: "DPAD_RIGHT" },
-    8: { value: "x", value2: "BUTTON_1" }, 9: { value: "s", value2: "BUTTON_3" }, 10: { value: "q", value2: "LEFT_TOP_SHOULDER" }, 11: { value: "e", value2: "RIGHT_TOP_SHOULDER" },
-    12: { value: "1", value2: "LEFT_BOTTOM_SHOULDER" }, 13: { value: "3", value2: "RIGHT_BOTTOM_SHOULDER" }, 14: { value: "", value2: "LEFT_STICK" }, 15: { value: "", value2: "RIGHT_STICK" } },
-  1: {}, 2: {}, 3: {},
-};
+function emulatorPause(paused) {
+  const emu = window.EJS_emulator;
+  try {
+    if (paused) {
+      if (typeof emu?.pause === "function") emu.pause(true);
+      else emu?.gameManager?.toggleMainLoop?.(0);
+    } else {
+      if (typeof emu?.play === "function") emu.play(true);
+      else emu?.gameManager?.toggleMainLoop?.(1);
+    }
+  } catch {
+    /* emulator belum siap */
+  }
+}
+
+function renderMenuState() {
+  const preset = getPreset(state.preset);
+  for (const button of [el.presetLow, el.presetHigh]) {
+    button.setAttribute("aria-checked", String(button.dataset.preset === state.preset));
+  }
+  if (el.presetHint) el.presetHint.textContent = preset.description;
+  if (el.menuTouchBtn) {
+    el.menuTouchBtn.setAttribute("aria-pressed", String(touch.isVisible()));
+    el.menuTouchState.textContent = touch.isVisible() ? "Tampil" : "Sembunyi";
+  }
+  const fsActive = fullscreenElement() === el.gameShell;
+  if (el.menuFsLabel) el.menuFsLabel.textContent = fsActive ? "Keluar layar penuh" : "Layar penuh";
+  if (el.menuFsIcon) el.menuFsIcon.setAttribute("href", fsActive ? "#i-collapse" : "#i-expand");
+  if (el.menuBtn) el.menuBtn.setAttribute("aria-expanded", String(state.menuOpen));
+}
+
+function showPanel(name) {
+  state.activePanel = name;
+  el.mainMenuPanel.hidden = name !== "main";
+  el.modsPanel.hidden = name !== "mods";
+  el.mappingPanel.hidden = name !== "mapping";
+  if (name === "mods") {
+    loadLocalMods();
+    ensureGameBanana(false);
+  } else if (name === "mapping") {
+    el.mappingMsg.textContent = "";
+    renderMapping();
+  }
+  renderMenuState();
+}
+
+function openMenu(panel = "main") {
+  if (!state.playing || state.menuOpen) return;
+  state.menuOpen = true;
+  el.menuOverlay.hidden = false;
+  el.gameShell.classList.add("menu-open");
+  touch.releaseAll();
+  mapping.setEnabled(false);
+  emulatorPause(true);
+  showPanel(panel);
+}
+
+function closeMenu({ resume = true } = {}) {
+  if (!state.menuOpen) return;
+  cancelCapture(true);
+  state.menuOpen = false;
+  state.activePanel = "main";
+  el.menuOverlay.hidden = true;
+  el.gameShell.classList.remove("menu-open");
+  renderMenuState();
+  if (resume && state.playing) {
+    emulatorPause(false);
+    mapping.setEnabled(true);
+  }
+}
+
+async function changePreset(id) {
+  if (!PRESETS[id] || state.preset === id) return;
+  state.preset = savePreset(id);
+  document.documentElement.dataset.perf = state.preset;
+  renderMenuState();
+  if (!state.playing) return;
+  // Ganti core/opsi butuh mulai ulang emulator. Simpan penanda agar game otomatis jalan lagi.
+  try {
+    sessionStorage.setItem(AUTOSTART_KEY, "1");
+  } catch {
+    /* abaikan */
+  }
+  closeMenu({ resume: false });
+  if (fullscreenElement()) await exitFullscreen();
+  window.location.reload();
+}
+
+/* ---------- Mapping tombol ---------- */
+
+function updatePadStatus(name) {
+  if (!el.padStatus) return;
+  const pads = mapping.getConnectedGamepads();
+  if (pads.length) {
+    el.padStatus.textContent = "Kontroler terhubung: " + pads.join(", ");
+  } else if (name) {
+    el.padStatus.textContent = "Kontroler terhubung: " + name;
+  } else {
+    el.padStatus.textContent = "Kontroler: tidak terdeteksi";
+  }
+}
+
+function mappingLabelHtml(btn) {
+  const icon = btn.icon
+    ? `<svg aria-hidden="true"><use href="${btn.icon}"></use></svg>`
+    : `<span class="map-text">${escapeHtml(btn.text)}</span>`;
+  return `${icon}<span>${escapeHtml(btn.label)}</span>`;
+}
+
+function renderMapping() {
+  const map = mapping.getMapping();
+  el.mappingRows.innerHTML = PS_BUTTONS.map((btn) => {
+    const capturing = state.capture && state.capture.input === btn.input;
+    const keyText = capturing && state.capture.kind === "keyboard" ? "Tekan tombol…" : keyLabel(map.keyboard[btn.input]);
+    const padText = capturing && state.capture.kind === "gamepad" ? "Tekan tombol…" : padButtonLabel(map.gamepad[btn.input]);
+    return `
+      <div class="mapping-row" data-input="${btn.input}">
+        <span class="mapping-label">${mappingLabelHtml(btn)}</span>
+        <button type="button" class="map-btn${capturing && state.capture.kind === "keyboard" ? " is-capturing" : ""}" data-kind="keyboard" data-input="${btn.input}" aria-label="Ubah tombol keyboard untuk ${escapeHtml(btn.label)}">${escapeHtml(keyText)}</button>
+        <button type="button" class="map-btn${capturing && state.capture.kind === "gamepad" ? " is-capturing" : ""}" data-kind="gamepad" data-input="${btn.input}" aria-label="Ubah tombol kontroler untuk ${escapeHtml(btn.label)}">${escapeHtml(padText)}</button>
+      </div>`;
+  }).join("");
+  updatePadStatus(mapping.getGamepadName());
+}
+
+function cancelCapture(silent = false) {
+  if (!state.capture && !mapping.isCapturing()) return;
+  state.capture = null;
+  mapping.stopKeyCapture();
+  mapping.stopPadCapture();
+  if (!silent) {
+    renderMapping();
+    el.mappingMsg.textContent = "Mapping dibatalkan.";
+  }
+}
+
+function startCapture(kind, input, button) {
+  cancelCapture(true);
+  const btn = PS_BUTTONS.find((b) => b.input === input);
+  const label = btn ? btn.label : `Tombol ${input}`;
+  state.capture = { kind, input };
+  button.classList.add("is-capturing");
+  button.textContent = kind === "keyboard" ? "Tekan tombol…" : "Tekan tombol kontroler…";
+  el.mappingMsg.textContent =
+    kind === "keyboard"
+      ? `Tekan tombol keyboard baru untuk ${label}. Esc untuk batal.`
+      : `Tekan tombol pada kontroler untuk ${label}. Esc untuk batal.`;
+
+  if (kind === "keyboard") {
+    mapping.startKeyCapture((token) => {
+      mapping.stopKeyCapture();
+      if (token === "escape") {
+        state.capture = null;
+        renderMapping();
+        el.mappingMsg.textContent = "Mapping dibatalkan.";
+        return true;
+      }
+      state.capture = null;
+      mapping.setKey(input, token);
+      renderMapping();
+      el.mappingMsg.textContent = `${label} dipetakan ke ${keyLabel(token)}.`;
+      return true;
+    });
+  } else {
+    mapping.startPadCapture((index) => {
+      mapping.stopPadCapture();
+      if (index == null) return;
+      state.capture = null;
+      mapping.setPadButton(input, index);
+      renderMapping();
+      el.mappingMsg.textContent = `${label} dipetakan ke ${padButtonLabel(index)}.`;
+    });
+  }
+}
+
+/* ---------- Mod manager ---------- */
+
+function setModStatus(kind, html) {
+  el.modStatus.className = "status" + (kind ? " status--" + kind : "");
+  el.modStatus.innerHTML = html || "";
+}
+
+function safeGbUrl(url) {
+  if (!url || typeof url !== "string") return "";
+  try {
+    const parsed = new URL(url, "https://gamebanana.com");
+    if (parsed.protocol === "https:" && /(^|\.)gamebanana\.com$/i.test(parsed.hostname)) return parsed.href;
+  } catch {
+    /* URL tidak valid */
+  }
+  return "";
+}
+
+async function loadLocalMods() {
+  try {
+    state.mods = await db.listMods();
+  } catch (error) {
+    state.mods = [];
+    setModStatus("error", "Gagal membaca daftar mod: " + escapeHtml(error.message || String(error)));
+  }
+  renderLocalMods();
+}
+
+function renderModReport() {
+  if (!el.modReport) return;
+  const report = state.modReport;
+  if (!report) {
+    el.modReport.textContent = "Mod aktif diterapkan saat game dimulai atau dimulai ulang.";
+    return;
+  }
+  const parts = [];
+  if (report.applied.length) {
+    parts.push("Diterapkan saat boot: " + report.applied.map((a) => `${a.name} (${a.records} perubahan)`).join(", "));
+  }
+  if (report.skipped.length) {
+    parts.push("Dilewati: " + report.skipped.map((s) => `${s.name} — ${s.reason}`).join("; "));
+  }
+  if (!parts.length) parts.push("Tidak ada mod aktif yang diterapkan saat boot.");
+  el.modReport.textContent = parts.join(" · ");
+}
+
+function renderLocalMods() {
+  const mods = state.mods || [];
+  if (!mods.length) {
+    el.localModList.innerHTML = '<p class="mod-empty">Belum ada mod dari perangkat.</p>';
+  } else {
+    el.localModList.innerHTML = mods
+      .map((mod) => {
+        const badge = mod.compatible
+          ? '<span class="mod-badge mod-badge--ok">Didukung</span>'
+          : '<span class="mod-badge mod-badge--bad">Tidak kompatibel</span>';
+        const toggle = mod.compatible
+          ? `<button type="button" class="btn btn--small btn--ghost mod-toggle" data-action="toggle" data-id="${escapeHtml(mod.id)}" aria-pressed="${mod.enabled ? "true" : "false"}">${mod.enabled ? "Aktif" : "Nonaktif"}</button>`
+          : '<button type="button" class="btn btn--small btn--ghost" disabled>Tidak didukung</button>';
+        return `
+          <div class="mod-card" data-mod-id="${escapeHtml(mod.id)}">
+            <div class="mod-card__head">
+              <div>
+                <div class="mod-card__name">${escapeHtml(mod.fileName)}</div>
+                <div class="mod-card__meta">${escapeHtml(formatSize(mod.size))} · ${escapeHtml(mod.ext ? "." + mod.ext : "tanpa ekstensi")}</div>
+              </div>
+              ${badge}
+            </div>
+            ${mod.compatible ? "" : `<p class="mod-card__reason">${escapeHtml(mod.reason || "Tidak kompatibel dengan versi PS1/browser.")}</p>`}
+            <div class="mod-card__actions">
+              ${toggle}
+              <button type="button" class="btn btn--small btn--danger-ghost" data-action="delete" data-id="${escapeHtml(mod.id)}" aria-label="Hapus mod ${escapeHtml(mod.fileName)}">Hapus</button>
+            </div>
+          </div>`;
+      })
+      .join("");
+  }
+  renderModReport();
+}
+
+async function handleModFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  const messages = [];
+  let hasIncompatible = false;
+  try {
+    for (const file of files) {
+      const record = makeModRecord(file);
+      await db.putMod(record);
+      if (record.compatible) {
+        messages.push(`<b>${escapeHtml(file.name)}</b>: ditambahkan dan aktif.`);
+      } else {
+        hasIncompatible = true;
+        messages.push(`<b>${escapeHtml(file.name)}</b>: ${escapeHtml(record.reason)}`);
+      }
+    }
+    state.mods = await db.listMods();
+    renderLocalMods();
+    setModStatus(hasIncompatible ? "warn" : "ok", messages.join("<br>"));
+  } catch (error) {
+    setModStatus("error", "Gagal menyimpan mod: " + escapeHtml(error.message || String(error)));
+  }
+}
+
+async function ensureGameBanana(refresh = false) {
+  if (state.gbLoading) return;
+  if (!refresh && state.gbData) {
+    renderGbList();
+    return;
+  }
+  state.gbLoading = true;
+  state.gbError = "";
+  if (!state.gbData) renderGbList();
+  try {
+    const res = await fetch("/api/gamebanana" + (refresh ? "?refresh=1" : ""), { headers: { Accept: "application/json" } });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || data.ok !== true) throw new Error(data?.error || "HTTP " + res.status);
+    state.gbData = data;
+  } catch (error) {
+    state.gbError = error.message || String(error);
+    if (refresh) state.gbData = null;
+  } finally {
+    state.gbLoading = false;
+    renderGbList();
+  }
+}
+
+function renderGbList() {
+  const data = state.gbData;
+  const searchUrl = safeGbUrl(data?.searchUrl) || DEFAULT_GB_SEARCH;
+  el.gbSearchLink.href = searchUrl;
+  el.gbNote.textContent =
+    data?.note || "Daftar mod diambil lewat API resmi GameBanana. Unduhan tetap lewat halaman resmi GameBanana.";
+
+  if (state.gbLoading && !data) {
+    el.gbList.innerHTML = '<p class="mod-empty">Memuat daftar mod dari GameBanana…</p>';
+    return;
+  }
+  if (state.gbError && !data) {
+    el.gbList.innerHTML = `<div class="mod-card"><p class="mod-card__desc">Gagal memuat data GameBanana (${escapeHtml(state.gbError)}). Pakai tombol "Cari di GameBanana" untuk membuka halaman pencarian resmi.</p></div>`;
+    return;
+  }
+  const mods = data?.mods || [];
+  if (!mods.length) {
+    el.gbList.innerHTML =
+      '<p class="mod-empty">Belum ada mod Harvest Moon yang terdaftar untuk daftar ini. Coba tombol "Cari di GameBanana".</p>';
+    return;
+  }
+  el.gbList.innerHTML = mods
+    .map((mod) => {
+      const url = safeGbUrl(mod.profileUrl) || searchUrl;
+      const meta = [mod.author, mod.category, mod.game].filter(Boolean).map(escapeHtml).join(" · ");
+      return `
+        <div class="mod-card" data-gb-id="${escapeHtml(mod.id)}">
+          <div class="mod-card__head">
+            <div class="mod-card__name">${escapeHtml(mod.name)}</div>
+            ${mod.hasFiles === false ? "" : '<span class="mod-badge mod-badge--ok">Ada file</span>'}
+          </div>
+          <div class="mod-card__meta">${meta}</div>
+          ${mod.description ? `<p class="mod-card__desc">${escapeHtml(mod.description)}</p>` : ""}
+          <div class="mod-card__links">
+            <a class="btn btn--small btn--primary" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="Buka ${escapeHtml(mod.name)} di GameBanana">
+              <svg class="btn__icon" aria-hidden="true"><use href="#i-external"></use></svg> Buka &amp; unduh di GameBanana
+            </a>
+          </div>
+        </div>`;
+    })
+    .join("");
+}
+
+/* ---------- Kontrol game ---------- */
 
 function setLoading(text) {
   el.gameLoading.hidden = false;
@@ -329,11 +732,24 @@ async function startGame() {
   setLoading("Menyiapkan file game…");
 
   try {
+    const mods = await db.listMods().catch(() => []);
     const entries = [];
-    for (const file of record.files) entries.push({ name: file.name, blob: file.blob });
+    for (const file of record.files) entries.push({ name: file.name, role: file.role, blob: file.blob });
     if (state.bios) entries.push({ name: state.bios.name, blob: state.bios.blob });
 
-    const zip = await createZip(entries, (info) => {
+    const enabledMods = mods.filter((m) => m.enabled);
+    let filesForZip = entries;
+    if (enabledMods.length) {
+      setLoading("Menerapkan mod…");
+      const modResult = await applyModsToGame(entries, mods);
+      state.modReport = { applied: modResult.applied, skipped: modResult.skipped };
+      filesForZip = modResult.files;
+      renderModReport();
+    } else {
+      state.modReport = { applied: [], skipped: [] };
+    }
+
+    const zip = await createZip(filesForZip, (info) => {
       const percent = info.size ? Math.floor((info.loaded / info.size) * 100) : 100;
       setLoading(`Menyiapkan ${baseName(info.name)} (${info.index + 1}/${info.total}) — ${percent}%`);
     });
@@ -363,6 +779,13 @@ function showFatal(message) {
 function launchEmulator(gameUrl) {
   if (state.loaderLoaded) return;
 
+  // Hapus setelan EmulatorJS lama untuk game ini supaya preset grafis yang dipilih selalu dipakai.
+  try {
+    localStorage.removeItem(`ejs-${GAME_ID}-psx-${GAME_TITLE}-settings`);
+  } catch {
+    /* abaikan */
+  }
+
   Object.assign(window, {
     EJS_player: "#game",
     EJS_core: "psx",
@@ -378,14 +801,12 @@ function launchEmulator(gameUrl) {
     EJS_startOnLoaded: true,
     EJS_disableCue: false,
     EJS_AdUrl: "",
-    EJS_defaultOptions: {
-      retroarch_core: "mednafen_psx_hw",
-      "save-state-location": "browser",
-      "save-state-slot": 1,
-    },
+    EJS_defaultOptions: buildDefaultOptions(state.preset),
+    // Keyboard dan kontroler ditangani aplikasi lewat modul mapping (simulateInput),
+    // jadi kontrol bawaan EmulatorJS dikosongkan agar tidak mengirim input ganda.
+    EJS_defaultControls: { 0: {}, 1: {}, 2: {}, 3: {} },
     // Kontrol sentuh dan fullscreen memakai tombol sendiri, jadi tombol fullscreen bawaan disembunyikan.
     EJS_Buttons: { fullscreen: false },
-    EJS_defaultControls: KEYBOARD_CONTROLS,
     EJS_ready: () => setLoading("Menyiapkan konsol PlayStation…"),
     EJS_onGameStart: () => {
       el.gameLoading.hidden = true;
@@ -393,6 +814,8 @@ function launchEmulator(gameUrl) {
       el.gameShell.classList.add("is-running");
       el.gameBar.hidden = false;
       updateFullscreenUi();
+      renderMenuState();
+      mapping.setEnabled(!state.menuOpen);
       // Coba kunci orientasi landscape di HP (tidak didukung di semua browser).
       try {
         screen.orientation?.lock?.("landscape").catch(() => {});
@@ -434,6 +857,7 @@ function updateFullscreenUi() {
   el.fsBtn.setAttribute("aria-label", active ? "Keluar dari layar penuh" : "Masuk layar penuh");
   el.fsLabel.textContent = active ? "Keluar penuh" : "Layar penuh";
   el.fsIcon.setAttribute("href", active ? "#i-collapse" : "#i-expand");
+  renderMenuState();
 }
 
 async function enterFullscreen() {
@@ -487,6 +911,11 @@ function leaveGame() {
   touch.releaseAll();
   const message = "Keluar ke menu? Simpan dulu progres lewat menu Save State atau simpan game di dalam game, karena keduanya belum tentu tersimpan otomatis.";
   if (!window.confirm(message)) return;
+  try {
+    sessionStorage.removeItem(AUTOSTART_KEY);
+  } catch {
+    /* abaikan */
+  }
   if (fullscreenElement()) exitFullscreen().finally(() => window.location.reload());
   else window.location.reload();
 }
@@ -587,20 +1016,118 @@ el.fsBtn.addEventListener("click", toggleFullscreen);
 el.exitBtn.addEventListener("click", leaveGame);
 document.addEventListener("fullscreenchange", handleFullscreenChange);
 document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
-updateFullscreenUi();
+
+// Menu ☰
+el.menuBtn.addEventListener("click", () => {
+  if (state.menuOpen) closeMenu();
+  else openMenu("main");
+});
+el.menuBackdrop.addEventListener("click", () => closeMenu());
+el.mainMenuCloseBtn.addEventListener("click", () => closeMenu());
+el.modsCloseBtn.addEventListener("click", () => closeMenu());
+el.mappingCloseBtn.addEventListener("click", () => closeMenu());
+el.modsBackBtn.addEventListener("click", () => {
+  cancelCapture(true);
+  showPanel("main");
+});
+el.mappingBackBtn.addEventListener("click", () => {
+  cancelCapture(true);
+  showPanel("main");
+});
+el.menuModsBtn.addEventListener("click", () => showPanel("mods"));
+el.menuMappingBtn.addEventListener("click", () => showPanel("mapping"));
+el.menuTouchBtn.addEventListener("click", () => {
+  touch.setVisible(!touch.isVisible());
+  renderMenuState();
+});
+el.menuFsBtn.addEventListener("click", async () => {
+  await toggleFullscreen();
+  renderMenuState();
+});
+el.menuExitBtn.addEventListener("click", () => leaveGame());
+el.presetLow.addEventListener("click", () => changePreset("low"));
+el.presetHigh.addEventListener("click", () => changePreset("high"));
+
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (!state.menuOpen) return;
+  if (mapping.isCapturing()) return;
+  closeMenu();
+});
+
+// Konfirmasi keluar dari panel menu tidak menutup paksa game; cukup hentikan input saat panel terbuka.
+
+// Mapping tombol
+el.mappingRows.addEventListener("click", (event) => {
+  const button = event.target.closest(".map-btn");
+  if (!button) return;
+  const kind = button.dataset.kind;
+  const input = Number(button.dataset.input);
+  if (!Number.isFinite(input)) return;
+  startCapture(kind, input, button);
+});
+el.mappingReset.addEventListener("click", () => {
+  cancelCapture(true);
+  mapping.reset();
+  renderMapping();
+  el.mappingMsg.textContent = "Mapping dikembalikan ke default.";
+});
+
+// Mod manager
+el.modAddBtn.addEventListener("click", () => el.modInput.click());
+el.modInput.addEventListener("change", () => {
+  handleModFiles(el.modInput.files);
+  el.modInput.value = "";
+});
+el.gbRefreshBtn.addEventListener("click", () => ensureGameBanana(true));
+el.localModList.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const mod = state.mods.find((m) => m.id === button.dataset.id);
+  if (!mod) return;
+  try {
+    if (button.dataset.action === "toggle") {
+      if (!mod.compatible) return;
+      mod.enabled = !mod.enabled;
+      await db.putMod(mod);
+      renderLocalMods();
+      setModStatus("ok", `Mod ${escapeHtml(mod.fileName)} ${mod.enabled ? "diaktifkan" : "dinonaktifkan"}. Berlaku saat game dimulai ulang.`);
+    } else if (button.dataset.action === "delete") {
+      await db.deleteModById(mod.id);
+      state.mods = await db.listMods();
+      renderLocalMods();
+      setModStatus("ok", `Mod ${escapeHtml(mod.fileName)} dihapus.`);
+    }
+  } catch (error) {
+    setModStatus("error", "Gagal mengubah mod: " + escapeHtml(error.message || String(error)));
+  }
+});
 
 /* ---------- Mulai ---------- */
 
 async function init() {
+  document.documentElement.dataset.perf = state.preset;
+  renderMenuState();
   render();
   try {
-    const [saved, bios] = await Promise.all([db.getGame(), db.getBios()]);
+    const [saved, bios, mods] = await Promise.all([db.getGame(), db.getBios(), db.listMods().catch(() => [])]);
     state.saved = saved || null;
     state.bios = bios || null;
+    state.mods = mods || [];
   } catch (error) {
     setStatus("error", "Penyimpanan browser tidak bisa dipakai: " + escapeHtml(error.message || String(error)));
   }
   render();
+  renderModReport();
+
+  let autostart = false;
+  try {
+    autostart = sessionStorage.getItem(AUTOSTART_KEY) === "1";
+    sessionStorage.removeItem(AUTOSTART_KEY);
+  } catch {
+    /* abaikan */
+  }
+  if (autostart && state.saved) startGame();
 }
 
 init();
